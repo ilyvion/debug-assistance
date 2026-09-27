@@ -1,0 +1,35 @@
+<Project>
+    <!--
+        Imported by ILRepack.Lib.MSBuild.Task in place of its own Release-only default target.
+
+        Merges every copy-local dependency into DebugAssistance.dll with internalization and
+        deletes the separate copies from the output folder, because the runtime can otherwise bind
+        those dependencies' references to another mod's copy of the same library.
+
+        The primary input is the intermediate assembly under obj/ so an incremental build never
+        re-merges an already-merged output.
+    -->
+    <Target Name="ILRepackDependencies" AfterTargets="Build">
+        <ItemGroup>
+            <ILRepackDependency
+                Include="@(ReferenceCopyLocalPaths)"
+                Condition="'%(Extension)' == '.dll'"
+            />
+            <ILRepackLibraryPath Include="@(ReferencePath->'%(RootDir)%(Directory)')" />
+        </ItemGroup>
+
+        <ILRepack
+            Parallel="true"
+            DebugInfo="true"
+            Internalize="true"
+            InputAssemblies="@(IntermediateAssembly->'%(FullPath)');@(ILRepackDependency)"
+            LibraryPath="@(ILRepackLibraryPath->Distinct())"
+            TargetKind="SameAsPrimaryAssembly"
+            OutputFile="$(TargetPath)"
+        />
+
+        <Delete
+            Files="@(ReferenceCopyLocalPaths->'$(OutDir)%(DestinationSubDirectory)%(Filename)%(Extension)')"
+        />
+    </Target>
+</Project>

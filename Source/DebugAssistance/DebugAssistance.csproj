@@ -15,17 +15,26 @@
         -->
         <Publicize Include="0Harmony" />
     </ItemGroup>
+    <!--
+        Every runtime dependency below is merged into DebugAssistance.dll by ILRepack.targets, so
+        PrivateAssets="all" keeps them from flowing on to (and being copied alongside)
+        DebugAssistance.Tests.
+    -->
     <ItemGroup>
-        <PackageReference Include="ICSharpCode.Decompiler" Version="10.1.1.8388" />
+        <PackageReference Include="ICSharpCode.Decompiler" Version="10.1.1.8388" PrivateAssets="all" />
         <!--
             Lib.Harmony and ICSharpCode.Decompiler (via System.Reflection.Metadata) transitively
             pull different System.Memory versions; pinning one explicitly here is what actually
             resolves the MSB3277 conflict warning, since letting NuGet pick between two transitive
             versions on its own does not.
         -->
-        <PackageReference Include="System.Memory" Version="4.6.3" />
+        <PackageReference Include="System.Memory" Version="4.6.3" PrivateAssets="all" />
         <!-- JSON for the web Exception Inspector's HTTP API (Web/DebugAssistanceServer.cs). -->
-        <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.1" PrivateAssets="all" />
+        <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.48">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
     </ItemGroup>
 
     <!--
