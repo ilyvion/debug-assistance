@@ -1,7 +1,12 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchAiPrompt, fetchErrorDetail } from '../src/api';
+import {
+    decompileCauseFrame,
+    decompileFrame,
+    fetchAiPrompt,
+    fetchErrorDetail,
+} from '../src/api';
 import ErrorDetail from '../src/components/ErrorDetail.vue';
 import { settings } from '../src/settings';
 import type {
@@ -290,5 +295,66 @@ describe('ErrorDetail inner-exception causes', () => {
         await flushMicrotasks();
 
         expect(wrapper.text()).toContain('clipboard denied');
+    });
+});
+
+describe('ErrorDetail decompile all', () => {
+    it('decompiles the frames of the outer trace and of every inner-exception cause', async () => {
+        vi.mocked(fetchErrorDetail).mockResolvedValueOnce(
+            detail({
+                frames: [causeFrame({ index: 0, rawText: 'at Outer.Frame()' })],
+                innerCauses: [
+                    cause({ frames: [causeFrame({ index: 0 })] }),
+                    cause({
+                        frames: [
+                            causeFrame({ index: 0 }),
+                            causeFrame({ index: 1 }),
+                        ],
+                    }),
+                ],
+            }),
+        );
+        vi.mocked(decompileFrame).mockResolvedValue({ code: '' });
+        vi.mocked(decompileCauseFrame).mockResolvedValue({ code: '' });
+
+        const wrapper = mount(ErrorDetail, {
+            props: { dedupeKey: 'key' },
+        });
+        await flushMicrotasks();
+
+        await wrapper.find('button.decompile-all').trigger('click');
+        await flushMicrotasks();
+
+        expect(decompileFrame).toHaveBeenCalledWith('key', 0, false);
+        expect(decompileCauseFrame).toHaveBeenCalledTimes(3);
+        expect(decompileCauseFrame).toHaveBeenCalledWith('key', 0, 0, false);
+        expect(decompileCauseFrame).toHaveBeenCalledWith('key', 1, 0, false);
+        expect(decompileCauseFrame).toHaveBeenCalledWith('key', 1, 1, false);
+    });
+
+    it('shows the decompile-all button when only an inner-exception cause has frames', async () => {
+        vi.mocked(fetchErrorDetail).mockResolvedValueOnce(
+            detail({ frames: [], innerCauses: [cause()] }),
+        );
+
+        const wrapper = mount(ErrorDetail, {
+            props: { dedupeKey: 'key' },
+        });
+        await flushMicrotasks();
+
+        expect(wrapper.find('button.decompile-all').exists()).toBe(true);
+    });
+
+    it('hides the decompile-all button when no trace has frames', async () => {
+        vi.mocked(fetchErrorDetail).mockResolvedValueOnce(
+            detail({ frames: [], innerCauses: [cause({ frames: [] })] }),
+        );
+
+        const wrapper = mount(ErrorDetail, {
+            props: { dedupeKey: 'key' },
+        });
+        await flushMicrotasks();
+
+        expect(wrapper.find('button.decompile-all').exists()).toBe(false);
     });
 });

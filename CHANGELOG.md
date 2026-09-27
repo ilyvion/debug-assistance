@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Decompilation no longer breaks for the rest of the session when another mod ships its own copy of `System.Memory`/`System.Collections.Immutable`. DebugAssistance now bundles its decompiler and JSON libraries inside its own assembly instead of shipping them as separate DLLs that could get mixed up with another mod's copies.
+- 'Decompile all' on an error now also decompiles the methods in its 'Root cause' and 'Caused by' stack traces, not just the outer one. The button also shows up now when only an inner exception has decompilable frames.
 
 ## [0.2.0] - 2026-09-27
 

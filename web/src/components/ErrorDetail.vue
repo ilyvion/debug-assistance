@@ -28,6 +28,8 @@ interface FrameRowHandle {
 }
 
 const frameRows = ref<(FrameRowHandle | null)[]>([]);
+// Indexed by a cause's position in detail.innerCauses, then by the frame's position in that cause.
+const causeFrameRows = ref<(FrameRowHandle | null)[][]>([]);
 const decompilingAll = ref(false);
 const decompileProgress = ref(0);
 const decompileTotal = ref(0);
@@ -69,6 +71,7 @@ async function load() {
     detail.value = null;
     loadError.value = null;
     frameRows.value = [];
+    causeFrameRows.value = [];
     copyPromptError.value = null;
     promptCopied.value = false;
     showRawTrace.value = false;
@@ -86,8 +89,25 @@ async function load() {
 
 watch(() => props.dedupeKey, load, { immediate: true });
 
+const hasAnyFrames = computed(
+    () =>
+        detail.value !== null &&
+        (detail.value.frames.length > 0 ||
+            detail.value.innerCauses.some((cause) => cause.frames.length > 0)),
+);
+
+function setCauseFrameRow(
+    causeIndex: number,
+    frameIndex: number,
+    el: FrameRowHandle | null,
+) {
+    (causeFrameRows.value[causeIndex] ??= [])[frameIndex] = el;
+}
+
 async function decompileAll() {
-    const rows = frameRows.value.filter((row) => row !== null);
+    const rows = [...frameRows.value, ...causeFrameRows.value.flat()].filter(
+        (row) => row != null,
+    );
     decompileTotal.value = rows.reduce((sum, row) => sum + row.itemCount(), 0);
     decompileProgress.value = 0;
     decompilingAll.value = true;
@@ -185,7 +205,7 @@ function formatDate(iso: string): string {
             </header>
 
             <button
-                v-if="detail.frames.length > 0"
+                v-if="hasAnyFrames"
                 class="decompile-all"
                 :disabled="decompilingAll"
                 @click="decompileAll"
@@ -263,8 +283,16 @@ function formatDate(iso: string): string {
 
                     <div v-if="cause.frames.length > 0" class="frames">
                         <FrameRow
-                            v-for="frame in cause.frames"
+                            v-for="(frame, j) in cause.frames"
                             :key="frame.index"
+                            :ref="
+                                (el) =>
+                                    setCauseFrameRow(
+                                        originalIndex,
+                                        j,
+                                        el as unknown as FrameRowHandle | null,
+                                    )
+                            "
                             :dedupe-key="detail.dedupeKey"
                             :frame="frame"
                             :cause-index="originalIndex"
