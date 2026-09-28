@@ -17,7 +17,8 @@ internal sealed record OnTheFlyPatch(
     MethodInfo AppliedMethod,
     OnTheFlyPatchType PatchType,
     string SourceAssemblyPath,
-    int SourceAssemblyGeneration
+    int SourceAssemblyGeneration,
+    OnTheFlyPatchOrigin Origin
 )
 {
     internal static OnTheFlyPatch Create(
@@ -26,7 +27,8 @@ internal sealed record OnTheFlyPatch(
         MethodInfo appliedMethod,
         OnTheFlyPatchType patchType,
         string sourceAssemblyPath,
-        int sourceAssemblyGeneration
+        int sourceAssemblyGeneration,
+        OnTheFlyPatchOrigin origin = OnTheFlyPatchOrigin.Manual
     ) =>
         new(
             Guid.NewGuid(),
@@ -35,6 +37,7 @@ internal sealed record OnTheFlyPatch(
             appliedMethod,
             patchType,
             sourceAssemblyPath,
-            sourceAssemblyGeneration
+            sourceAssemblyGeneration,
+            origin
         );
 }

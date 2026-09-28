@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 
-import { applyHotPatch } from '../api';
+import { applyHotPatch, excludeDiscoveredPatches } from '../api';
 import { t } from '../translations';
 import type { DiscoveredPatch } from '../types';
 
@@ -20,10 +20,14 @@ interface Item extends DiscoveredPatch {
 }
 
 const items = ref<Item[]>(props.patches.map((patch, id) => ({ ...patch, id })));
+// Patches the player left out earlier start unchecked, so re-checking one is a deliberate choice.
 const selectedIds = ref<Set<number>>(
-    new Set(items.value.map((item) => item.id)),
+    new Set(
+        items.value.filter((item) => !item.excluded).map((item) => item.id),
+    ),
 );
 const errors = ref<Map<number, string>>(new Map());
+const excludeError = ref<string | null>(null);
 const applying = ref(false);
 
 function describeError(err: unknown): string {
@@ -63,12 +67,24 @@ onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
 });
 
-// Removes each successfully applied patch from the list (so retrying only re-attempts what's
-// still pending), leaving a failed one in place with its error shown so the player can retry it.
+// Unchecked patches are recorded as left out, so later sync loads skip them. Removes each
+// successfully applied or recorded patch from the list (so retrying only re-attempts what's still
+// pending), leaving a failed one in place with its error shown so the player can retry it.
 async function applySelected() {
     applying.value = true;
+    excludeError.value = null;
     const toApplyIds = new Set(selectedIds.value);
     const succeededIds = new Set<number>();
+    const unchecked = items.value.filter((item) => !toApplyIds.has(item.id));
+    let answeredIds = new Set<number>();
+    if (unchecked.length > 0) {
+        try {
+            await excludeDiscoveredPatches(props.sourceAssemblyPath, unchecked);
+            answeredIds = new Set(unchecked.map((item) => item.id));
+        } catch (err) {
+            excludeError.value = describeError(err);
+        }
+    }
     for (const item of items.value) {
         if (!toApplyIds.has(item.id)) {
             continue;
@@ -79,6 +95,7 @@ async function applySelected() {
                 item.patchMethod,
                 item.patchType,
                 props.sourceAssemblyPath,
+                true,
             );
             if (result.success) {
                 succeededIds.add(item.id);
@@ -93,7 +110,9 @@ async function applySelected() {
             errors.value.set(item.id, describeError(err));
         }
     }
-    items.value = items.value.filter((item) => !succeededIds.has(item.id));
+    items.value = items.value.filter(
+        (item) => !succeededIds.has(item.id) && !answeredIds.has(item.id),
+    );
     selectedIds.value = new Set(
         [...selectedIds.value].filter((id) => !succeededIds.has(id)),
     );
@@ -157,15 +176,23 @@ async function applySelected() {
                 </li>
             </ul>
 
+            <p v-if="excludeError" class="status error">
+                {{ excludeError }}
+            </p>
+
             <div class="actions">
                 <button
                     type="button"
                     class="primary"
-                    :disabled="applying || selectedIds.size === 0"
+                    :disabled="applying || items.length === 0"
                     @click="applySelected"
                 >
                     <span v-if="applying" class="spinner" />
-                    {{ t('HotPatch.ApplySelected', selectedIds.size) }}
+                    {{
+                        selectedIds.size > 0
+                            ? t('HotPatch.ApplySelected', selectedIds.size)
+                            : t('HotPatch.LeaveAllOut')
+                    }}
                 </button>
                 <button type="button" @click="emit('close')">
                     {{ t('HotPatch.Close') }}

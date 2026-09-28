@@ -19,13 +19,58 @@ internal static class HotPatchEndpoints
     internal static bool ServeLoadAssembly(HttpListenerContext ctx)
     {
         var body = ctx.Request.ReadJson<LoadAssemblyRequestDto>();
-        if (body?.Path is not { } path || string.IsNullOrWhiteSpace(path))
-        {
-            return ctx.Response.WriteJsonError(400, "path is required");
-        }
+        return body?.Path is not { } path || string.IsNullOrWhiteSpace(path)
+                ? ctx.Response.WriteJsonError(400, "path is required")
+            : body.Advanced ? ServeAdvancedLoad(ctx, path, body.RemovePatchIds)
+            : ServeSyncLoad(ctx, path);
+    }
 
+    private static bool ServeSyncLoad(HttpListenerContext ctx, string path)
+    {
+        try
+        {
+            var loaded = LoadAndInvalidateCaches(path);
+            var previous = HotPatchSync.PreviousGenerationPatches(
+                DebugAssistanceMod.HotPatchManager.ActivePatches,
+                DebugAssistanceMod.LiveAssemblyLoader.GetPathForAssembly,
+                path,
+                loaded.Assembly
+            );
+            var result = HotPatchSync.Sync(
+                DebugAssistanceMod.HotPatchManager,
+                DebugAssistanceMod.DiscoveredPatchExclusions,
+                path,
+                loaded,
+                previous,
+                PatchAttributeScanner.Scan(loaded.Assembly)
+            );
+            ctx.Response.WriteJson(
+                new LoadAssemblyResultDto
+                {
+                    NeedsConfirmation = false,
+                    AssemblyName = loaded.Assembly.GetName().Name ?? loaded.Assembly.FullName,
+                    AssemblyFullName = loaded.Assembly.FullName,
+                    Generation = loaded.Generation,
+                    SyncSummary = ToDto(result, path),
+                }
+            );
+            return true;
+        }
+        catch (Exception ex)
+            when (ex is IOException or BadImageFormatException or UnauthorizedAccessException)
+        {
+            return ctx.Response.WriteJsonError(400, ex.Message);
+        }
+    }
+
+    private static bool ServeAdvancedLoad(
+        HttpListenerContext ctx,
+        string path,
+        IReadOnlyList<string>? requestedRemovePatchIds
+    )
+    {
         HashSet<Guid>? removePatchIds = null;
-        if (body.RemovePatchIds is { } requestedIds)
+        if (requestedRemovePatchIds is { } requestedIds)
         {
             removePatchIds = [];
             foreach (var idText in requestedIds)
@@ -60,20 +105,10 @@ internal static class HotPatchEndpoints
 
         try
         {
-            var loaded = DebugAssistanceMod.LiveAssemblyLoader.Load(path);
+            var loaded = LoadAndInvalidateCaches(path);
             var removedPatches = removePatchIds is { Count: > 0 }
                 ? DebugAssistanceMod.HotPatchManager.RemoveMany(removePatchIds)
                 : [];
-            // FrameDecompiler.GetOrDecompile keys its cache on (assemblyLocation, metadataToken);
-            // a rebuilt assembly at this same path commonly keeps the same tokens for unchanged
-            // methods, so any entries decompiled from the previous load must be dropped now, or a
-            // later decompile request would keep serving stale, pre-reload source.
-            FrameDecompiler.InvalidateCacheForAssemblyLocation(path);
-            // A reload can add, remove, or change the methods a previously cached search would
-            // have found, both for a search scoped to this path and for a path-less search across
-            // every loaded assembly, so the whole search cache is dropped rather than just this
-            // path's entries.
-            MethodSearchCache.Clear();
             var discoveredPatches = PatchAttributeScanner.Scan(loaded.Assembly);
             ctx.Response.WriteJson(
                 new LoadAssemblyResultDto
@@ -84,7 +119,9 @@ internal static class HotPatchEndpoints
                     Generation = loaded.Generation,
                     RemovedPatchDescriptions = [.. removedPatches.Select(DescribePatch)],
                     DiscoveredPatches =
-                        discoveredPatches.Count > 0 ? [.. discoveredPatches.Select(ToDto)] : null,
+                        discoveredPatches.Count > 0
+                            ? [.. discoveredPatches.Select(patch => ToDto(patch, path))]
+                            : null,
                 }
             );
             return true;
@@ -94,6 +131,22 @@ internal static class HotPatchEndpoints
         {
             return ctx.Response.WriteJsonError(400, ex.Message);
         }
+    }
+
+    private static LoadedAssembly LoadAndInvalidateCaches(string path)
+    {
+        var loaded = DebugAssistanceMod.LiveAssemblyLoader.Load(path);
+        // FrameDecompiler.GetOrDecompile keys its cache on (assemblyLocation, metadataToken);
+        // a rebuilt assembly at this same path commonly keeps the same tokens for unchanged
+        // methods, so any entries decompiled from the previous load must be dropped now, or a
+        // later decompile request would keep serving stale, pre-reload source.
+        FrameDecompiler.InvalidateCacheForAssemblyLocation(path);
+        // A reload can add, remove, or change the methods a previously cached search would
+        // have found, both for a search scoped to this path and for a path-less search across
+        // every loaded assembly, so the whole search cache is dropped rather than just this
+        // path's entries.
+        MethodSearchCache.Clear();
+        return loaded;
     }
 
     // GET /api/hotpatch/loaded-assemblies: every path already loaded this session, at its current
@@ -470,6 +523,7 @@ internal static class HotPatchEndpoints
         string sourceAssemblyPath;
         int sourceAssemblyGeneration;
         MethodInfo patchMethod;
+        OnTheFlyPatchOrigin origin;
         if (body.SourceAssemblyPath is { } requestedSourceAssemblyPath)
         {
             var loadedPatchAssembly = DebugAssistanceMod.LiveAssemblyLoader.GetLoaded(
@@ -493,6 +547,9 @@ internal static class HotPatchEndpoints
             sourceAssemblyPath = requestedSourceAssemblyPath;
             sourceAssemblyGeneration = loaded.Generation;
             patchMethod = resolvedPatchMethod;
+            origin = body.IsDiscovered
+                ? OnTheFlyPatchOrigin.Discovered
+                : OnTheFlyPatchOrigin.Manual;
         }
         // No SourceAssemblyPath: a convenience patch, whose patch method already lives in an
         // assembly resolvable straight off the AppDomain -- DebugAssistance itself, a running mod,
@@ -511,6 +568,7 @@ internal static class HotPatchEndpoints
             sourceAssemblyPath = patchMethodAssembly!.Location;
             sourceAssemblyGeneration = 0;
             patchMethod = resolvedPatchMethod;
+            origin = OnTheFlyPatchOrigin.Convenience;
         }
 
         var (patch, error) = DebugAssistanceMod.HotPatchManager.Apply(
@@ -518,8 +576,16 @@ internal static class HotPatchEndpoints
             patchMethod,
             patchType,
             sourceAssemblyPath,
-            sourceAssemblyGeneration
+            sourceAssemblyGeneration,
+            origin
         );
+        if (patch is { Origin: OnTheFlyPatchOrigin.Discovered })
+        {
+            DebugAssistanceMod.DiscoveredPatchExclusions.Include(
+                sourceAssemblyPath,
+                PatchIdentity.Of(patch)
+            );
+        }
 
         ctx.Response.WriteJson(
             new ApplyPatchResultDto
@@ -581,7 +647,8 @@ internal static class HotPatchEndpoints
     // single patch and a multi-select -- the RemovePatchesDialog always calls this, with one id or
     // several. Unknown or already-inactive ids are silently skipped rather than erroring the whole
     // request -- the player picked from a snapshot of ActivePatches that could have gone stale by
-    // the time they confirmed, and RemovedIds tells the UI exactly what actually went away.
+    // the time they confirmed, and RemovedIds tells the UI exactly what actually went away. A
+    // removed attribute-discovered patch is also excluded from later sync loads of its path.
     internal static bool ServeRemoveManyPatches(HttpListenerContext ctx)
     {
         var body = ctx.Request.ReadJson<RemoveManyPatchesRequestDto>();
@@ -601,11 +668,72 @@ internal static class HotPatchEndpoints
         }
 
         var removed = DebugAssistanceMod.HotPatchManager.RemoveMany(ids);
+        foreach (
+            var patch in removed.Where(patch => patch.Origin == OnTheFlyPatchOrigin.Discovered)
+        )
+        {
+            DebugAssistanceMod.DiscoveredPatchExclusions.Exclude(
+                patch.SourceAssemblyPath,
+                PatchIdentity.Of(patch)
+            );
+        }
         ctx.Response.WriteJson(
             new RemoveManyPatchesResultDto
             {
                 RemovedIds = [.. removed.Select(patch => patch.Id.ToString())],
             }
+        );
+        return true;
+    }
+
+    // POST /api/hotpatch/discovered-exclusions: the discovered patches the player left unchecked in
+    // DiscoveredPatchesDialog, excluded from later sync loads of SourceAssemblyPath. Each patch
+    // method is resolved through the currently loaded assembly at that path, the same way
+    // ServeApplyPatch resolves it; entries that don't resolve are skipped.
+    internal static bool ServeExcludeDiscoveredPatches(HttpListenerContext ctx)
+    {
+        var body = ctx.Request.ReadJson<ExcludeDiscoveredPatchesRequestDto>();
+        if (body?.SourceAssemblyPath is not { } path || body.Patches is null)
+        {
+            return ctx.Response.WriteJsonError(400, "sourceAssemblyPath and patches are required");
+        }
+
+        if (DebugAssistanceMod.LiveAssemblyLoader.GetLoaded(path) is not { } loaded)
+        {
+            return ctx.Response.WriteJsonError(
+                400,
+                "sourceAssemblyPath is not currently loaded — load it first"
+            );
+        }
+
+        var excludedCount = 0;
+        foreach (var patch in body.Patches)
+        {
+            if (
+                patch?.Target is null
+                || patch.PatchMethod is null
+                || !TryParsePatchType(patch.PatchType, out var patchType)
+                || ResolveMethod(
+                    ResolveAssemblyByFullName(patch.Target.AssemblyFullName),
+                    patch.Target.MetadataToken
+                )
+                    is not { } target
+                || ResolveMethod(loaded.Assembly, patch.PatchMethod.MetadataToken)
+                    is not MethodInfo patchMethod
+            )
+            {
+                continue;
+            }
+
+            DebugAssistanceMod.DiscoveredPatchExclusions.Exclude(
+                path,
+                PatchIdentity.Of(target, patchMethod, patchType)
+            );
+            excludedCount++;
+        }
+
+        ctx.Response.WriteJson(
+            new ExcludeDiscoveredPatchesResultDto { ExcludedCount = excludedCount }
         );
         return true;
     }
@@ -775,7 +903,10 @@ internal static class HotPatchEndpoints
         };
     }
 
-    internal static DiscoveredPatchDto ToDto(DiscoveredPatch discovered) =>
+    internal static DiscoveredPatchDto ToDto(
+        DiscoveredPatch discovered,
+        string sourceAssemblyPath
+    ) =>
         new()
         {
             Target = new MethodRefDto
@@ -791,6 +922,30 @@ internal static class HotPatchEndpoints
             },
             PatchMethodDescription = DescribeMethod(discovered.PatchMethod),
             PatchType = discovered.PatchType.ToString(),
+            Excluded = DebugAssistanceMod.DiscoveredPatchExclusions.IsExcluded(
+                sourceAssemblyPath,
+                PatchIdentity.Of(discovered)
+            ),
+        };
+
+    internal static SyncSummaryDto ToDto(SyncResult result, string sourceAssemblyPath) =>
+        new()
+        {
+            Replaced = [.. result.Replaced.Select(ToDto)],
+            Added = [.. result.Added.Select(ToDto)],
+            Removed = [.. result.Removed.Select(ToDto)],
+            Failed = [.. result.Failed.Select(ToDto)],
+            Skipped = [.. result.Skipped.Select(patch => ToDto(patch, sourceAssemblyPath))],
+        };
+
+    internal static SyncFailureDto ToDto(SyncFailure failure) =>
+        new()
+        {
+            TargetDescription = DescribeMethod(failure.Target),
+            PatchMethodDescription = DescribeMethod(failure.PatchMethod),
+            PatchType = failure.PatchType.ToString(),
+            Reason = failure.Reason.ToString(),
+            Error = failure.Error,
         };
 
     internal static ConveniencePatchDto ToDto(ConveniencePatch patch)

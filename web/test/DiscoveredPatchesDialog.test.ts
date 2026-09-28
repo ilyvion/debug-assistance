@@ -1,12 +1,13 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { applyHotPatch } from '../src/api';
+import { applyHotPatch, excludeDiscoveredPatches } from '../src/api';
 import DiscoveredPatchesDialog from '../src/components/DiscoveredPatchesDialog.vue';
 import type { DiscoveredPatch } from '../src/types';
 
 vi.mock('../src/api', () => ({
     applyHotPatch: vi.fn(),
+    excludeDiscoveredPatches: vi.fn(),
 }));
 
 // The real t() falls back to the raw, argument-free key when no translation was fetched (not
@@ -24,6 +25,7 @@ function flushMicrotasks(): Promise<void> {
 function patch(
     patchType: DiscoveredPatch['patchType'],
     targetDescription = 'Some.Type.Method',
+    excluded = false,
 ): DiscoveredPatch {
     return {
         target: { assemblyFullName: 'Assembly-CSharp', metadataToken: 1 },
@@ -31,6 +33,7 @@ function patch(
         patchMethod: { assemblyFullName: 'MyPatch', metadataToken: 2 },
         patchMethodDescription: `GeneratedPatch.Patches.${patchType}`,
         patchType,
+        excluded,
     };
 }
 
@@ -73,7 +76,7 @@ describe('DiscoveredPatchesDialog', () => {
 
         await wrapper.find('.select-all-label input').setValue(false);
         expect(wrapper.find('button.primary').text()).toContain(
-            'HotPatch.ApplySelected(0)',
+            'HotPatch.LeaveAllOut',
         );
 
         await wrapper.find('.select-all-label input').setValue(true);
@@ -95,7 +98,9 @@ describe('DiscoveredPatchesDialog', () => {
             { assemblyFullName: 'MyPatch', metadataToken: 2 },
             'Prefix',
             '/some/path/MyPatch.dll',
+            true,
         );
+        expect(excludeDiscoveredPatches).not.toHaveBeenCalled();
         expect(wrapper.findAll('.patch-row')).toHaveLength(0);
         expect(wrapper.emitted('applied')).toHaveLength(1);
         expect(wrapper.emitted('close')).toHaveLength(1);
@@ -134,14 +139,74 @@ describe('DiscoveredPatchesDialog', () => {
         expect(wrapper.emitted('close')).toBeUndefined();
     });
 
-    it('disables the apply button once nothing is selected', async () => {
+    it('starts a patch the player left out earlier unchecked', () => {
+        const wrapper = mountDialog([
+            patch('Prefix'),
+            patch('Postfix', 'Some.Type.Method', true),
+        ]);
+
+        const checkboxes = wrapper.findAll('.patch-row input');
+        expect((checkboxes[0].element as HTMLInputElement).checked).toBe(true);
+        expect((checkboxes[1].element as HTMLInputElement).checked).toBe(false);
+    });
+
+    it('records unchecked patches as left out and applies only the checked ones', async () => {
+        const prefix = patch('Prefix');
+        const postfix = patch('Postfix');
+        const wrapper = mountDialog([prefix, postfix]);
+        vi.mocked(excludeDiscoveredPatches).mockResolvedValue();
+        vi.mocked(applyHotPatch).mockResolvedValue({ success: true });
+
+        await wrapper.findAll('.patch-row input')[1].setValue(false);
+        await wrapper.find('button.primary').trigger('click');
+        await flushMicrotasks();
+
+        expect(excludeDiscoveredPatches).toHaveBeenCalledWith(
+            '/some/path/MyPatch.dll',
+            [expect.objectContaining({ patchType: 'Postfix' })],
+        );
+        expect(applyHotPatch).toHaveBeenCalledTimes(1);
+        expect(applyHotPatch).toHaveBeenCalledWith(
+            prefix.target,
+            prefix.patchMethod,
+            'Prefix',
+            '/some/path/MyPatch.dll',
+            true,
+        );
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('lets every patch be left out at once, then closes', async () => {
         const wrapper = mountDialog([patch('Prefix')]);
+        vi.mocked(excludeDiscoveredPatches).mockResolvedValue();
 
         await wrapper.findAll('.patch-row input')[0].setValue(false);
+        const button = wrapper.find('button.primary');
+        expect(button.attributes('disabled')).toBeUndefined();
+        expect(button.text()).toContain('HotPatch.LeaveAllOut');
 
-        expect(
-            wrapper.find('button.primary').attributes('disabled'),
-        ).toBeDefined();
+        await button.trigger('click');
+        await flushMicrotasks();
+
+        expect(excludeDiscoveredPatches).toHaveBeenCalledOnce();
+        expect(applyHotPatch).not.toHaveBeenCalled();
+        expect(wrapper.emitted('applied')).toBeUndefined();
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('keeps unchecked patches listed and shows the error when recording them fails', async () => {
+        const wrapper = mountDialog([patch('Prefix')]);
+        vi.mocked(excludeDiscoveredPatches).mockRejectedValueOnce(
+            new Error('network down'),
+        );
+
+        await wrapper.findAll('.patch-row input')[0].setValue(false);
+        await wrapper.find('button.primary').trigger('click');
+        await flushMicrotasks();
+
+        expect(wrapper.find('.status.error').text()).toBe('network down');
+        expect(wrapper.findAll('.patch-row')).toHaveLength(1);
+        expect(wrapper.emitted('close')).toBeUndefined();
     });
 
     it('closes on Escape, the close button, and an overlay click', async () => {

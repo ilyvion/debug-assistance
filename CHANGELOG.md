@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Loading or reloading a patch assembly in the Hot Patch view now syncs its patches automatically instead of asking through two dialogs: patches from earlier builds of the same file are removed, every patch the new build declares with `[HarmonyPatch]` attributes is applied, and patches you picked by hand are re-applied to the new build's method with the same name and parameters. A summary under the Load button lists what was replaced, added, removed, and anything that couldn't be carried over (with the reason). Pre-configured patches you uncheck in the checklist, or remove from the active patches list, stay left out on later loads. The previous step-by-step flow is still available through the new 'Advanced load…' button.
+
 ### Fixed
 
 - Decompilation no longer breaks for the rest of the session when another mod ships its own copy of `System.Memory`/`System.Collections.Immutable`. DebugAssistance now bundles its decompiler and JSON libraries inside its own assembly instead of shipping them as separate DLLs that could get mixed up with another mod's copies.

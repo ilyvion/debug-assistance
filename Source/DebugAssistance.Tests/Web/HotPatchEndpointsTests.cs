@@ -666,6 +666,255 @@ internal static class HotPatchEndpointsTests
             })
             .Does.Not.Throw();
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RemoveDiscoveredEndpointTarget() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RemoveHandPickedEndpointTarget() { }
+
+    // Removing an attribute-discovered patch by hand counts as deliberately leaving it out, so a
+    // later sync load mustn't re-apply it; a hand-picked patch has no attribute to re-apply from.
+    [Test]
+    public static void RemoveManyExcludesOnlyARemovedDiscoveredPatchFromLaterSyncs() =>
+        Assert
+            .ThatFunc(() =>
+            {
+                var path = $"/fixture/RemoveManyExclusion_{Guid.NewGuid():N}.dll";
+                var patchMethod = AccessTools.Method(
+                    typeof(HotPatchEndpointsTests),
+                    nameof(RemoveManyEndpointPostfix)
+                );
+                var (discovered, discoveredError) = DebugAssistanceMod.HotPatchManager.Apply(
+                    AccessTools.Method(
+                        typeof(HotPatchEndpointsTests),
+                        nameof(RemoveDiscoveredEndpointTarget)
+                    ),
+                    patchMethod,
+                    OnTheFlyPatchType.Postfix,
+                    path,
+                    1,
+                    OnTheFlyPatchOrigin.Discovered
+                );
+                var (handPicked, handPickedError) = DebugAssistanceMod.HotPatchManager.Apply(
+                    AccessTools.Method(
+                        typeof(HotPatchEndpointsTests),
+                        nameof(RemoveHandPickedEndpointTarget)
+                    ),
+                    patchMethod,
+                    OnTheFlyPatchType.Postfix,
+                    path,
+                    1,
+                    OnTheFlyPatchOrigin.Manual
+                );
+                if (discoveredError is not null || handPickedError is not null)
+                {
+                    throw new InvalidOperationException(
+                        $"Setup patches failed to apply: {discoveredError} / {handPickedError}"
+                    );
+                }
+
+                var port = FindFreeTcpPort();
+                using var server = new DebugAssistanceServer(
+                    port,
+                    Path.GetTempPath(),
+                    allowExternalConnections: false
+                );
+
+                var thread = new Thread(server.Start);
+                thread.Start();
+                Thread.Sleep(200);
+
+                try
+                {
+                    using var client = new HttpClient();
+                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/remove-many");
+                    var requestBody = $$"""{"ids":["{{discovered!.Id}}","{{handPicked!.Id}}"]}""";
+                    using var response = client
+                        .PostAsync(
+                            uri,
+                            new StringContent(requestBody, Encoding.UTF8, "application/json")
+                        )
+                        .GetAwaiter()
+                        .GetResult();
+
+                    if (response.StatusCode != HttpStatusCode.OK)
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected 200 OK, got {(int)response.StatusCode}"
+                        );
+                    }
+
+                    var exclusions = DebugAssistanceMod.DiscoveredPatchExclusions;
+                    if (!exclusions.IsExcluded(path, PatchIdentity.Of(discovered)))
+                    {
+                        throw new InvalidOperationException(
+                            "Expected the removed discovered patch to be excluded"
+                        );
+                    }
+                    if (exclusions.IsExcluded(path, PatchIdentity.Of(handPicked)))
+                    {
+                        throw new InvalidOperationException(
+                            "Expected the removed hand-picked patch not to be excluded"
+                        );
+                    }
+                }
+                finally
+                {
+                    server.Stop();
+                    _ = thread.Join(TimeSpan.FromSeconds(5));
+                }
+            })
+            .Does.Not.Throw();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SyncLoadEndpointTarget() { }
+
+    // One generation of a player's build: a [HarmonyPatch(typeof(HotPatchEndpointsTests),
+    // "SyncLoadEndpointTarget")] class declaring a single [HarmonyPostfix] method.
+    private static void WriteAttributedPatchAssembly(string path)
+    {
+        var name = $"DAHotPatchEndpointsSyncFixture_{Guid.NewGuid():N}";
+        var assemblyName = new AssemblyName(name);
+        var dir = Path.GetDirectoryName(path);
+        var fileName = name + ".dll";
+
+        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
+            assemblyName,
+            AssemblyBuilderAccess.Save,
+            dir
+        );
+        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var type = moduleBuilder.DefineType(
+            "Fixture.SyncPatches",
+            TypeAttributes.Public
+                | TypeAttributes.Class
+                | TypeAttributes.Abstract
+                | TypeAttributes.Sealed
+        );
+        type.SetCustomAttribute(
+            new CustomAttributeBuilder(
+                typeof(HarmonyPatch).GetConstructor([typeof(Type), typeof(string)]),
+                [typeof(HotPatchEndpointsTests), nameof(SyncLoadEndpointTarget)]
+            )
+        );
+        var method = type.DefineMethod(
+            "Postfix",
+            MethodAttributes.Public | MethodAttributes.Static,
+            typeof(void),
+            Type.EmptyTypes
+        );
+        method.SetCustomAttribute(
+            new CustomAttributeBuilder(typeof(HarmonyPostfix).GetConstructor(Type.EmptyTypes), [])
+        );
+        method.GetILGenerator().Emit(OpCodes.Ret);
+        _ = type.CreateType();
+        assemblyBuilder.Save(fileName);
+
+        File.Copy(Path.Combine(dir, fileName), path, overwrite: true);
+    }
+
+    // The default (sync) load applies the build's attribute-declared patch on the first load, then
+    // replaces it with the next generation's on a reload -- never leaving both running.
+    [Test]
+    public static void SyncLoadAppliesDeclaredPatchesAndReplacesThemOnReload() =>
+        Assert
+            .ThatFunc(() =>
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
+                _ = Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"DASyncLoad_{Guid.NewGuid():N}.dll");
+                var requestBody =
+                    $$"""{"path":"{{path.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""";
+
+                var port = FindFreeTcpPort();
+                using var server = new DebugAssistanceServer(
+                    port,
+                    Path.GetTempPath(),
+                    allowExternalConnections: false
+                );
+
+                var thread = new Thread(server.Start);
+                thread.Start();
+                Thread.Sleep(200);
+
+                string Load()
+                {
+                    using var client = new HttpClient();
+                    using var response = client
+                        .PostAsync(
+                            new Uri($"http://localhost:{port}/api/hotpatch/assembly"),
+                            new StringContent(requestBody, Encoding.UTF8, "application/json")
+                        )
+                        .GetAwaiter()
+                        .GetResult();
+                    var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return response.StatusCode != HttpStatusCode.OK
+                        ? throw new InvalidOperationException(
+                            $"Expected 200 OK, got {(int)response.StatusCode}: {json}"
+                        )
+                        : json;
+                }
+
+                List<OnTheFlyPatch> ActiveFromPath()
+                {
+                    return
+                    [
+                        .. DebugAssistanceMod.HotPatchManager.ActivePatches.Where(patch =>
+                            patch.SourceAssemblyPath == path
+                        ),
+                    ];
+                }
+
+                try
+                {
+                    WriteAttributedPatchAssembly(path);
+                    var firstJson = Load();
+                    if (!Regex.IsMatch(firstJson, "\"added\":\\[\\{[^\\]]*SyncLoadEndpointTarget"))
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected the declared patch under added, got: {firstJson}"
+                        );
+                    }
+                    var first = ActiveFromPath();
+                    if (first.Count != 1 || first[0].Origin != OnTheFlyPatchOrigin.Discovered)
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected exactly one discovered patch active, got {first.Count}"
+                        );
+                    }
+
+                    WriteAttributedPatchAssembly(path);
+                    var secondJson = Load();
+                    if (
+                        !Regex.IsMatch(
+                            secondJson,
+                            "\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"
+                        )
+                    )
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected the declared patch under replaced, got: {secondJson}"
+                        );
+                    }
+                    var second = ActiveFromPath();
+                    if (second.Count != 1 || second[0].Id == first[0].Id)
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected only the new generation's patch active, got {second.Count}"
+                        );
+                    }
+                }
+                finally
+                {
+                    _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
+                        .. ActiveFromPath().Select(patch => patch.Id),
+                    ]);
+                    server.Stop();
+                    _ = thread.Join(TimeSpan.FromSeconds(5));
+                }
+            })
+            .Does.Not.Throw();
+
     // A dozen distinctively-named methods for ServeMethodList's pagination test below -- more than
     // SearchPageSize (10), so a filter matching all of them exercises both a full first page and a
     // partial second page. Sits in this test assembly rather than a built fixture DLL since a

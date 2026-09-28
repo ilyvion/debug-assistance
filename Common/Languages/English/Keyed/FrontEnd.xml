@@ -92,6 +92,18 @@
     <DebugAssistance.FrontEnd.HotPatch.AssemblySectionTitle>Patch assembly</DebugAssistance.FrontEnd.HotPatch.AssemblySectionTitle>
     <DebugAssistance.FrontEnd.HotPatch.Load>Load</DebugAssistance.FrontEnd.HotPatch.Load>
     <DebugAssistance.FrontEnd.HotPatch.Reload>Reload</DebugAssistance.FrontEnd.HotPatch.Reload>
+    <DebugAssistance.FrontEnd.HotPatch.LoadTooltip>Load this build and sync its patches: patches from earlier builds of the same file are removed, patches this build declares with [HarmonyPatch] are applied, and patches you picked by hand are re-applied to this build's version of the same method.</DebugAssistance.FrontEnd.HotPatch.LoadTooltip>
+    <DebugAssistance.FrontEnd.HotPatch.AdvancedLoad>Advanced load…</DebugAssistance.FrontEnd.HotPatch.AdvancedLoad>
+    <DebugAssistance.FrontEnd.HotPatch.AdvancedLoadTooltip>Load this build without syncing: choose which patches from the previous build to remove, then which of this build's [HarmonyPatch] patches to apply.</DebugAssistance.FrontEnd.HotPatch.AdvancedLoadTooltip>
+    <DebugAssistance.FrontEnd.HotPatch.SyncSummaryTitle>Patches synced with this build</DebugAssistance.FrontEnd.HotPatch.SyncSummaryTitle>
+    <DebugAssistance.FrontEnd.HotPatch.SyncNothing>No patches were applied or removed.</DebugAssistance.FrontEnd.HotPatch.SyncNothing>
+    <DebugAssistance.FrontEnd.HotPatch.SyncReplaced>Replaced ({0}):</DebugAssistance.FrontEnd.HotPatch.SyncReplaced>
+    <DebugAssistance.FrontEnd.HotPatch.SyncAdded>Added ({0}):</DebugAssistance.FrontEnd.HotPatch.SyncAdded>
+    <DebugAssistance.FrontEnd.HotPatch.SyncRemoved>Removed, no longer in this build ({0}):</DebugAssistance.FrontEnd.HotPatch.SyncRemoved>
+    <DebugAssistance.FrontEnd.HotPatch.SyncSkipped>Not applied, left out earlier ({0}):</DebugAssistance.FrontEnd.HotPatch.SyncSkipped>
+    <DebugAssistance.FrontEnd.HotPatch.SyncFailed>Could not carry over or apply ({0}):</DebugAssistance.FrontEnd.HotPatch.SyncFailed>
+    <DebugAssistance.FrontEnd.HotPatch.SyncReasonNotFound>This build has no method with the same name and parameters.</DebugAssistance.FrontEnd.HotPatch.SyncReasonNotFound>
+    <DebugAssistance.FrontEnd.HotPatch.SyncReasonIncompatible>This build's version of the method is no longer compatible with the target method.</DebugAssistance.FrontEnd.HotPatch.SyncReasonIncompatible>
     <DebugAssistance.FrontEnd.HotPatch.Loaded>Loaded {0}#{1}.</DebugAssistance.FrontEnd.HotPatch.Loaded>
     <DebugAssistance.FrontEnd.HotPatch.PatchesRemovedBeforeReload>{0} patch(es) removed before reload:</DebugAssistance.FrontEnd.HotPatch.PatchesRemovedBeforeReload>
     <DebugAssistance.FrontEnd.HotPatch.ReloadPatchesTitle>Patches from previous load</DebugAssistance.FrontEnd.HotPatch.ReloadPatchesTitle>
@@ -152,8 +164,9 @@
     <DebugAssistance.FrontEnd.HotPatch.StopProbe>Stop</DebugAssistance.FrontEnd.HotPatch.StopProbe>
     <DebugAssistance.FrontEnd.HotPatch.StopProbeConfirm>Stop this probe? Its already-captured hits are kept in the Probes list.</DebugAssistance.FrontEnd.HotPatch.StopProbeConfirm>
     <DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesTitle>Pre-configured patches found</DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesTitle>
-    <DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesIntro>This assembly has {0} patch method(s) already carrying a [HarmonyPatch] target. Choose which to apply now.</DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesIntro>
+    <DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesIntro>This assembly has {0} patch method(s) already carrying a [HarmonyPatch] target. Choose which to apply now. Unchecked ones are also left out when this assembly is loaded again.</DebugAssistance.FrontEnd.HotPatch.DiscoveredPatchesIntro>
     <DebugAssistance.FrontEnd.HotPatch.ApplySelected>Apply selected ({0})</DebugAssistance.FrontEnd.HotPatch.ApplySelected>
+    <DebugAssistance.FrontEnd.HotPatch.LeaveAllOut>Leave all out</DebugAssistance.FrontEnd.HotPatch.LeaveAllOut>
     <DebugAssistance.FrontEnd.HotPatch.Close>Close</DebugAssistance.FrontEnd.HotPatch.Close>
     <DebugAssistance.FrontEnd.HotPatch.RemovePatchesTitle>Remove patches</DebugAssistance.FrontEnd.HotPatch.RemovePatchesTitle>
     <DebugAssistance.FrontEnd.HotPatch.RemoveSelectedFailed>Some of the selected patches could not be removed.</DebugAssistance.FrontEnd.HotPatch.RemoveSelectedFailed>

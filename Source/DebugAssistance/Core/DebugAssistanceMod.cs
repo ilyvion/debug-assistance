@@ -21,6 +21,8 @@ internal partial class DebugAssistanceMod
 
     internal static LiveAssemblyLoader LiveAssemblyLoader { get; } = new();
 
+    internal static DiscoveredPatchExclusions DiscoveredPatchExclusions { get; } = new();
+
     internal static ConveniencePatchRegistry ConveniencePatchRegistry { get; } = new();
 
     internal static DebugAssistanceWebServer WebServer { get; private set; } = null!;

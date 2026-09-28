@@ -148,13 +148,15 @@ export interface MethodSearchScope {
 // One method PatchAttributeScanner found already carrying a resolvable [HarmonyPatch] target plus
 // a [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer] attribute -- the same
 // target/patchMethod/patchType shape applyHotPatch expects, so applying one is a direct
-// pass-through to it.
+// pass-through to it. excluded is true when the player left it out earlier, so sync loads of its
+// assembly skip it.
 export interface DiscoveredPatch {
     target: MethodRef;
     targetDescription: string;
     patchMethod: MethodRef;
     patchMethodDescription: string;
     patchType: HarmonyPatchTypeName;
+    excluded: boolean;
 }
 
 // One [ConveniencePatch]-attributed method the server currently knows about -- a ready-made
@@ -174,8 +176,9 @@ export interface ConveniencePatch {
 // When needsConfirmation is true, the load has not happened yet -- only
 // patchesFromPreviousLoad is set, listing the previous generation's active patches so the player
 // can pick which ones a removePatchIds follow-up call should remove. Otherwise the load already
-// happened and the remaining fields describe its result. discoveredPatches is unset/empty unless
-// the freshly loaded assembly had at least one
+// happened and the remaining fields describe its result. syncSummary is set only for a sync load;
+// removedPatchDescriptions and discoveredPatches only for an advanced one, with discoveredPatches
+// unset/empty unless the freshly loaded assembly had at least one
 // [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer]-attributed method with a
 // resolvable target.
 export interface LoadAssemblyResult {
@@ -186,6 +189,28 @@ export interface LoadAssemblyResult {
     generation?: number;
     removedPatchDescriptions?: string[];
     discoveredPatches?: DiscoveredPatch[];
+    syncSummary?: SyncSummary;
+}
+
+// What a sync load did: replaced/added are the newly applied patches, removed the previous ones
+// with no counterpart in the new build, skipped the discovered ones the player left out earlier.
+export interface SyncSummary {
+    replaced: ActivePatch[];
+    added: ActivePatch[];
+    removed: ActivePatch[];
+    failed: SyncFailure[];
+    skipped: DiscoveredPatch[];
+}
+
+export type SyncFailureReason = 'NotFound' | 'Incompatible' | 'ApplyFailed';
+
+// error is set only when reason is ApplyFailed.
+export interface SyncFailure {
+    targetDescription: string;
+    patchMethodDescription: string;
+    patchType: HarmonyPatchTypeName;
+    reason: SyncFailureReason;
+    error?: string;
 }
 
 // One assembly path already loaded this session, at its current generation -- offered by the

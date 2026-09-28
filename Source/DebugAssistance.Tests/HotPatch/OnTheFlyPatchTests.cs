@@ -30,7 +30,8 @@ internal static class OnTheFlyPatchTests
             patchMethod,
             OnTheFlyPatchType.Prefix,
             "/some/path/Patches.dll",
-            3
+            3,
+            OnTheFlyPatchOrigin.Discovered
         );
 
         Assert.That(patch.Target.Name).Is.EqualTo(target.Name);
@@ -39,6 +40,7 @@ internal static class OnTheFlyPatchTests
         Assert.That(patch.PatchType).Is.EqualTo(OnTheFlyPatchType.Prefix);
         Assert.That(patch.SourceAssemblyPath).Is.EqualTo("/some/path/Patches.dll");
         Assert.That(patch.SourceAssemblyGeneration).Is.EqualTo(3);
+        Assert.That(patch.Origin).Is.EqualTo(OnTheFlyPatchOrigin.Discovered);
     }
 
     [Test]

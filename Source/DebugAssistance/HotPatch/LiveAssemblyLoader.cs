@@ -64,10 +64,12 @@ internal sealed class LiveAssemblyLoader
         return loaded;
     }
 
-    // Rewrites just the assembly's version revision, in place, to a process-wide-unique value —
-    // see the _identitySequence remarks above. The simple name (what's shown to the player as
-    // "AssemblyName") is untouched; only the full identity Harmony/MonoMod key their caches on
-    // changes.
+    // Rewrites the assembly's version revision, in place, to a process-wide-unique value — see the
+    // _identitySequence remarks above — and gives its module a fresh MVID. Harmony looks a patch
+    // method back up by module MVID + metadata token (AccessTools.GetMethodByModuleAndToken, e.g.
+    // when unpatching), and a deterministic rebuild of unchanged source keeps the same MVID, so
+    // without this two generations of one path could resolve to each other's methods. The simple
+    // name (what's shown to the player as "AssemblyName") is untouched.
     private static byte[] MakeIdentityUnique(byte[] assemblyBytes)
     {
         using var stream = new MemoryStream(assemblyBytes);
@@ -80,6 +82,7 @@ internal sealed class LiveAssemblyLoader
             name.Version.Build,
             revision
         );
+        module.Mvid = Guid.NewGuid();
 
         using var output = new MemoryStream();
         module.Write(output);

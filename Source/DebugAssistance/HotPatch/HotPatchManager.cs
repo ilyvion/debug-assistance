@@ -44,7 +44,8 @@ internal sealed class HotPatchManager
         MethodInfo patchMethod,
         OnTheFlyPatchType patchType,
         string sourceAssemblyPath,
-        int sourceAssemblyGeneration
+        int sourceAssemblyGeneration,
+        OnTheFlyPatchOrigin origin = OnTheFlyPatchOrigin.Manual
     )
     {
         // Harmony's manual Patch(target, prefix: new HarmonyMethod(patchMethod)) API has no way to
@@ -105,7 +106,8 @@ internal sealed class HotPatchManager
             appliedMethod,
             patchType,
             sourceAssemblyPath,
-            sourceAssemblyGeneration
+            sourceAssemblyGeneration,
+            origin
         );
         lock (_lock)
         {

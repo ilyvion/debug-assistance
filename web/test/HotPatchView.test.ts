@@ -21,6 +21,7 @@ import type {
     ActivePatch,
     BrowsedMethod,
     MethodSearchResult,
+    SyncSummary,
 } from '../src/types';
 import HotPatchView from '../src/views/HotPatchView.vue';
 
@@ -196,6 +197,7 @@ describe('HotPatchView', () => {
 
         expect(loadHotPatchAssembly).toHaveBeenCalledWith(
             '/dev/patch.dll',
+            false,
             undefined,
         );
         expect(wrapper.find('.patch-method-section').exists()).toBe(true);
@@ -205,7 +207,7 @@ describe('HotPatchView', () => {
         );
     });
 
-    it('shows the discovered-patches dialog when the load found pre-configured patches', async () => {
+    it('shows the discovered-patches dialog when an advanced load found pre-configured patches', async () => {
         const wrapper = await mountPanel();
         vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
             needsConfirmation: false,
@@ -226,6 +228,7 @@ describe('HotPatchView', () => {
                     },
                     patchMethodDescription: 'GeneratedPatch.Patches.Prefix',
                     patchType: 'Prefix',
+                    excluded: false,
                 },
             ],
         });
@@ -235,7 +238,9 @@ describe('HotPatchView', () => {
         await wrapper
             .find('.assembly-section .path-input')
             .setValue('/dev/patch.dll');
-        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await wrapper
+            .find('.assembly-section button.advanced-load')
+            .trigger('click');
         await flushMicrotasks();
 
         expect(wrapper.find('.patch-list').exists()).toBe(true);
@@ -262,7 +267,7 @@ describe('HotPatchView', () => {
         sourceAssemblyGeneration: 1,
     };
 
-    it('opens the reload-patches dialog instead of silently removing patches when reloading a path that still has some active', async () => {
+    it('opens the reload-patches dialog on an advanced reload of a path that still has patches active', async () => {
         const wrapper = await mountPanel();
 
         vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
@@ -272,7 +277,9 @@ describe('HotPatchView', () => {
         await wrapper
             .find('.assembly-section .path-input')
             .setValue('/dev/patch.dll');
-        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await wrapper
+            .find('.assembly-section button.advanced-load')
+            .trigger('click');
         await flushMicrotasks();
 
         expect(wrapper.find('.patch-method-section').exists()).toBe(false);
@@ -290,7 +297,9 @@ describe('HotPatchView', () => {
         await wrapper
             .find('.assembly-section .path-input')
             .setValue('/dev/patch.dll');
-        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await wrapper
+            .find('.assembly-section button.advanced-load')
+            .trigger('click');
         await flushMicrotasks();
 
         vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
@@ -312,6 +321,7 @@ describe('HotPatchView', () => {
 
         expect(loadHotPatchAssembly).toHaveBeenLastCalledWith(
             '/dev/patch.dll',
+            true,
             ['patch-1'],
         );
         expect(wrapper.find('.assembly-section .patch-list').exists()).toBe(
@@ -331,7 +341,9 @@ describe('HotPatchView', () => {
         await wrapper
             .find('.assembly-section .path-input')
             .setValue('/dev/patch.dll');
-        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await wrapper
+            .find('.assembly-section button.advanced-load')
+            .trigger('click');
         await flushMicrotasks();
 
         vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
@@ -355,6 +367,7 @@ describe('HotPatchView', () => {
 
         expect(loadHotPatchAssembly).toHaveBeenLastCalledWith(
             '/dev/patch.dll',
+            true,
             [],
         );
         expect(wrapper.find('.assembly-section .status.warning').exists()).toBe(
@@ -363,7 +376,7 @@ describe('HotPatchView', () => {
         expect(wrapper.find('.patch-method-section').exists()).toBe(true);
     });
 
-    it('cancels the reload without loading the assembly', async () => {
+    it('cancels the advanced reload without loading the assembly', async () => {
         const wrapper = await mountPanel();
         vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
             needsConfirmation: true,
@@ -372,7 +385,9 @@ describe('HotPatchView', () => {
         await wrapper
             .find('.assembly-section .path-input')
             .setValue('/dev/patch.dll');
-        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await wrapper
+            .find('.assembly-section button.advanced-load')
+            .trigger('click');
         await flushMicrotasks();
 
         await wrapper.find('.assembly-section .cancel').trigger('click');
@@ -383,6 +398,140 @@ describe('HotPatchView', () => {
             false,
         );
         expect(wrapper.find('.patch-method-section').exists()).toBe(false);
+    });
+
+    function syncedPatch(
+        id: string,
+        targetDescription: string,
+        patchType = 'Prefix',
+    ): ActivePatch {
+        return {
+            id,
+            targetDescription,
+            patchMethodDescription: `MyPatch.Fixes.${patchType}`,
+            patchType,
+            sourceAssemblyPath: '/dev/patch.dll',
+            sourceAssemblyName: 'MyPatch',
+            sourceAssemblyGeneration: 2,
+        };
+    }
+
+    async function syncLoad(
+        wrapper: Awaited<ReturnType<typeof mountPanel>>,
+        syncSummary: SyncSummary,
+    ) {
+        vi.mocked(loadHotPatchAssembly).mockResolvedValueOnce({
+            needsConfirmation: false,
+            assemblyName: 'MyPatch',
+            assemblyFullName: 'MyPatch, Version=0.0.0.0',
+            generation: 2,
+            syncSummary,
+        });
+        vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce([
+            ...syncSummary.replaced,
+            ...syncSummary.added,
+        ]);
+        await wrapper
+            .find('.assembly-section .path-input')
+            .setValue('/dev/patch.dll');
+        await wrapper.find('.assembly-section button.primary').trigger('click');
+        await flushMicrotasks();
+    }
+
+    it('shows what a sync load replaced, added, removed, skipped and could not carry over', async () => {
+        const wrapper = await mountPanel();
+
+        await syncLoad(wrapper, {
+            replaced: [syncedPatch('r', 'Replaced.Target')],
+            added: [syncedPatch('a', 'Added.Target', 'Postfix')],
+            removed: [syncedPatch('x', 'Removed.Target')],
+            skipped: [
+                {
+                    target: {
+                        assemblyFullName: 'Assembly-CSharp',
+                        metadataToken: 1,
+                    },
+                    targetDescription: 'Skipped.Target',
+                    patchMethod: {
+                        assemblyFullName: 'MyPatch',
+                        metadataToken: 2,
+                    },
+                    patchMethodDescription: 'MyPatch.Fixes.Prefix',
+                    patchType: 'Prefix',
+                    excluded: true,
+                },
+            ],
+            failed: [
+                {
+                    targetDescription: 'NotFound.Target',
+                    patchMethodDescription: 'MyPatch.Fixes.Gone',
+                    patchType: 'Prefix',
+                    reason: 'NotFound',
+                },
+                {
+                    targetDescription: 'Failed.Target',
+                    patchMethodDescription: 'MyPatch.Fixes.Broken',
+                    patchType: 'Postfix',
+                    reason: 'ApplyFailed',
+                    error: 'Harmony said no',
+                },
+            ],
+        });
+
+        const summary = wrapper.find('.assembly-section .sync-summary');
+        expect(summary.find('.sync-replaced').text()).toContain(
+            'HotPatch.SyncReplaced(1)',
+        );
+        expect(summary.find('.sync-replaced').text()).toContain(
+            'Replaced.Target',
+        );
+        expect(summary.find('.sync-added').text()).toContain('Added.Target');
+        expect(summary.find('.sync-removed').text()).toContain(
+            'Removed.Target',
+        );
+        expect(summary.find('.sync-skipped').text()).toContain(
+            'Skipped.Target',
+        );
+        const failed = summary.find('.sync-failed');
+        expect(failed.text()).toContain('HotPatch.SyncFailed(2)');
+        expect(failed.text()).toContain('HotPatch.SyncReasonNotFound');
+        expect(failed.text()).toContain('Harmony said no');
+        expect(wrapper.find('.patch-list').exists()).toBe(false);
+    });
+
+    it('refreshes the active patch list after a sync load', async () => {
+        const wrapper = await mountPanel();
+
+        await syncLoad(wrapper, {
+            replaced: [],
+            added: [syncedPatch('a', 'Added.Target')],
+            removed: [],
+            skipped: [],
+            failed: [],
+        });
+
+        expect(fetchActiveHotPatches).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('.active-list').text()).toContain('Added.Target');
+    });
+
+    it('says so when a sync load had nothing to do, and can be dismissed', async () => {
+        const wrapper = await mountPanel();
+
+        await syncLoad(wrapper, {
+            replaced: [],
+            added: [],
+            removed: [],
+            skipped: [],
+            failed: [],
+        });
+
+        const summary = wrapper.find('.assembly-section .sync-summary');
+        expect(summary.text()).toContain('HotPatch.SyncNothing');
+        expect(summary.find('.sync-group').exists()).toBe(false);
+
+        await summary.find('.dismiss-sync-summary').trigger('click');
+
+        expect(wrapper.find('.sync-summary').exists()).toBe(false);
     });
 
     it('switches to an already-loaded assembly without calling loadHotPatchAssembly', async () => {

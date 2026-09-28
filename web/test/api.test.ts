@@ -2,16 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     addProbe,
+    applyHotPatch,
     clearErrors,
     clearProbes,
     decompileFrame,
     decompileProbeFrame,
     deleteError,
+    excludeDiscoveredPatches,
     fetchErrors,
     fetchHotPatchMethods,
     fetchProbeAiPrompt,
     fetchProbeDetail,
     fetchProbes,
+    loadHotPatchAssembly,
     removeActiveProbe,
     removeProbeHit,
     saveCapture,
@@ -311,5 +314,102 @@ describe('fetchProbeAiPrompt', () => {
         );
 
         await expect(fetchProbeAiPrompt('key')).resolves.toEqual('# Probe');
+    });
+});
+
+function postedBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    return JSON.parse(init.body as string);
+}
+
+describe('loadHotPatchAssembly', () => {
+    it('posts the advanced flag alongside the path', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(jsonResponse({ needsConfirmation: false }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await loadHotPatchAssembly('/dev/patch.dll', true, ['patch-1']);
+
+        expect(fetchMock.mock.calls[0][0]).toBe('/api/hotpatch/assembly');
+        expect(postedBody(fetchMock)).toEqual({
+            path: '/dev/patch.dll',
+            advanced: true,
+            removePatchIds: ['patch-1'],
+        });
+    });
+});
+
+describe('applyHotPatch', () => {
+    it('marks a discovered patch as such, and defaults to not discovered', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(jsonResponse({ success: true }));
+        vi.stubGlobal('fetch', fetchMock);
+        const target = {
+            assemblyFullName: 'Assembly-CSharp',
+            metadataToken: 1,
+        };
+        const patchMethod = { assemblyFullName: 'MyPatch', metadataToken: 2 };
+
+        await applyHotPatch(
+            target,
+            patchMethod,
+            'Prefix',
+            '/dev/patch.dll',
+            true,
+        );
+        await applyHotPatch(target, patchMethod, 'Prefix', '/dev/patch.dll');
+
+        const bodies = fetchMock.mock.calls.map(
+            (call) =>
+                JSON.parse((call[1] as RequestInit).body as string) as {
+                    isDiscovered: boolean;
+                },
+        );
+        expect(bodies.map((body) => body.isDiscovered)).toEqual([true, false]);
+    });
+});
+
+describe('excludeDiscoveredPatches', () => {
+    it('posts only the identifying fields of each patch', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(jsonResponse({ excludedCount: 1 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await excludeDiscoveredPatches('/dev/patch.dll', [
+            {
+                target: {
+                    assemblyFullName: 'Assembly-CSharp',
+                    metadataToken: 1,
+                },
+                targetDescription: 'Some.Type.Method',
+                patchMethod: { assemblyFullName: 'MyPatch', metadataToken: 2 },
+                patchMethodDescription: 'MyPatch.Fixes.Prefix',
+                patchType: 'Prefix',
+                excluded: false,
+            },
+        ]);
+
+        expect(fetchMock.mock.calls[0][0]).toBe(
+            '/api/hotpatch/discovered-exclusions',
+        );
+        expect(postedBody(fetchMock)).toEqual({
+            sourceAssemblyPath: '/dev/patch.dll',
+            patches: [
+                {
+                    target: {
+                        assemblyFullName: 'Assembly-CSharp',
+                        metadataToken: 1,
+                    },
+                    patchMethod: {
+                        assemblyFullName: 'MyPatch',
+                        metadataToken: 2,
+                    },
+                    patchType: 'Prefix',
+                },
+            ],
+        });
     });
 });

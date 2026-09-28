@@ -8,6 +8,7 @@ import type {
     CompatibleWith,
     ConveniencePatch,
     DecompileResult,
+    DiscoveredPatch,
     ErrorDetail,
     ErrorListEntry,
     FileBrowserList,
@@ -240,12 +241,16 @@ export async function setErrorCaptureEnabled(
     return postJson('/api/settings/error-capture-enabled', { enabled });
 }
 
+// advanced false is a sync load (see HotPatchDtos.LoadAssemblyRequestDto); removePatchIds only
+// applies to an advanced one.
 export async function loadHotPatchAssembly(
     path: string,
+    advanced: boolean,
     removePatchIds?: string[] | null,
 ): Promise<LoadAssemblyResult> {
     return postJson('/api/hotpatch/assembly', {
         path,
+        advanced,
         removePatchIds: removePatchIds ?? null,
     });
 }
@@ -379,18 +384,37 @@ export async function fetchHotPatchMethodsOfType(
 
 // sourceAssemblyPath is omitted for a convenience patch -- its patchMethod already lives in an
 // assembly resolvable straight off the server's AppDomain, so there's no loaded hot-patch assembly
-// path to name (see HotPatchDtos.ApplyPatchRequestDto's remarks).
+// path to name (see HotPatchDtos.ApplyPatchRequestDto's remarks). isDiscovered marks a patch
+// applied from the discovered-patches checklist.
 export async function applyHotPatch(
     target: MethodRef,
     patchMethod: MethodRef,
     patchType: HarmonyPatchTypeName,
     sourceAssemblyPath?: string,
+    isDiscovered = false,
 ): Promise<ApplyPatchResult> {
     return postJson('/api/hotpatch/apply', {
         target,
         patchMethod,
         patchType,
         sourceAssemblyPath: sourceAssemblyPath ?? null,
+        isDiscovered,
+    });
+}
+
+// Records discovered patches the player left unchecked, so later sync loads of
+// sourceAssemblyPath skip them.
+export async function excludeDiscoveredPatches(
+    sourceAssemblyPath: string,
+    patches: DiscoveredPatch[],
+): Promise<void> {
+    await postJson('/api/hotpatch/discovered-exclusions', {
+        sourceAssemblyPath,
+        patches: patches.map((patch) => ({
+            target: patch.target,
+            patchMethod: patch.patchMethod,
+            patchType: patch.patchType,
+        })),
     });
 }
 

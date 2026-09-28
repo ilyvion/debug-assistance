@@ -208,4 +208,24 @@ internal static class LiveAssemblyLoaderTests
         Assert.That(loader.GetPathForAssembly(first.Assembly)).Is.EqualTo(path);
         Assert.That(loader.GetPathForAssembly(second.Assembly)).Is.EqualTo(path);
     }
+
+    // Harmony resolves an applied patch method by module MVID + metadata token, so two
+    // generations built from identical bytes must still get distinct MVIDs.
+    [Test]
+    public static void LoadingIdenticalBytesTwiceGivesEachGenerationItsOwnModuleVersionId()
+    {
+        var path = UniqueFixturePath();
+        File.WriteAllBytes(path, BuildFixtureBytes("Fixture.Same"));
+        var loader = new LiveAssemblyLoader();
+
+        var first = loader.Load(path);
+        var second = loader.Load(path);
+
+        Assert
+            .That(
+                first.Assembly.ManifestModule.ModuleVersionId
+                    == second.Assembly.ManifestModule.ModuleVersionId
+            )
+            .Is.False();
+    }
 }

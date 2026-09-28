@@ -60,23 +60,28 @@ internal sealed record TypeListResponseDto
     public required IReadOnlyList<TypeEntryDto> Types { get; init; }
 }
 
-// RemovePatchIds distinguishes "hasn't been asked yet" from "answered with nothing to remove":
-// null means the player hasn't been asked -- if the path being (re)loaded still has patches
-// active from its previous generation, the server responds with NeedsConfirmation instead of
-// loading. A non-null list (possibly empty) is the player's answer, naming which of those
-// previous-generation patches (by id) to remove before loading; any not named are left running.
+// Advanced false (the default) is a sync load -- see HotPatchSync -- whose result is reported in
+// LoadAssemblyResultDto.SyncSummary. Advanced true lets the player make the choices a sync would
+// make on their behalf, which patches to remove and which to apply: RemovePatchIds distinguishes
+// "hasn't been asked yet" from "answered with nothing to remove". Null means the player hasn't
+// been asked -- if the path being (re)loaded still has patches active from its previous
+// generation, the server responds with NeedsConfirmation instead of loading. A non-null list
+// (possibly empty) is the player's answer, naming which of those previous-generation patches (by
+// id) to remove before loading; any not named are left running.
 internal sealed record LoadAssemblyRequestDto
 {
     public required string Path { get; init; }
+    public bool Advanced { get; init; }
     public IReadOnlyList<string>? RemovePatchIds { get; init; }
 }
 
 // When NeedsConfirmation is true, the load has *not* happened yet -- only
 // PatchesFromPreviousLoad is populated, listing the previous generation's active patches so the
 // player can pick which ones a RemovePatchIds follow-up request should remove. Otherwise the load
-// already happened and the remaining fields describe its result, with RemovedPatchDescriptions
-// empty unless RemovePatchIds named at least one patch. DiscoveredPatches is null/empty unless
-// PatchAttributeScanner found at least one
+// already happened and the remaining fields describe its result. SyncSummary is set only for a
+// sync load; RemovedPatchDescriptions and DiscoveredPatches only for an advanced one, with
+// RemovedPatchDescriptions empty unless RemovePatchIds named at least one patch, and
+// DiscoveredPatches null/empty unless PatchAttributeScanner found at least one
 // [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer]-attributed method with a
 // resolvable target in the freshly loaded assembly.
 internal sealed record LoadAssemblyResultDto
@@ -88,6 +93,28 @@ internal sealed record LoadAssemblyResultDto
     public int? Generation { get; init; }
     public IReadOnlyList<string>? RemovedPatchDescriptions { get; init; }
     public IReadOnlyList<DiscoveredPatchDto>? DiscoveredPatches { get; init; }
+    public SyncSummaryDto? SyncSummary { get; init; }
+}
+
+// HotPatchSync.SyncResult, shaped for the wire. Replaced/Added are the newly applied patches,
+// Removed the previous ones that no longer have a counterpart in the new build.
+internal sealed record SyncSummaryDto
+{
+    public required IReadOnlyList<ActivePatchDto> Replaced { get; init; }
+    public required IReadOnlyList<ActivePatchDto> Added { get; init; }
+    public required IReadOnlyList<ActivePatchDto> Removed { get; init; }
+    public required IReadOnlyList<SyncFailureDto> Failed { get; init; }
+    public required IReadOnlyList<DiscoveredPatchDto> Skipped { get; init; }
+}
+
+// Reason is one of HotPatch.SyncFailureReason's names; Error is set only for ApplyFailed.
+internal sealed record SyncFailureDto
+{
+    public required string TargetDescription { get; init; }
+    public required string PatchMethodDescription { get; init; }
+    public required string PatchType { get; init; }
+    public required string Reason { get; init; }
+    public string? Error { get; init; }
 }
 
 // One assembly path the player has already loaded this session, at its current generation --
@@ -120,7 +147,8 @@ internal sealed record MethodRefDto
 // One method PatchAttributeScanner found already carrying a resolvable [HarmonyPatch] target plus
 // a [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer] attribute -- the same
 // Target/PatchMethod/PatchType shape ApplyPatchRequestDto expects, so applying one of these is a
-// direct pass-through to /api/hotpatch/apply.
+// direct pass-through to /api/hotpatch/apply. Excluded is true when DiscoveredPatchExclusions
+// excludes it from sync loads of its assembly's path.
 internal sealed record DiscoveredPatchDto
 {
     public required MethodRefDto Target { get; init; }
@@ -128,6 +156,27 @@ internal sealed record DiscoveredPatchDto
     public required MethodRefDto PatchMethod { get; init; }
     public required string PatchMethodDescription { get; init; }
     public required string PatchType { get; init; }
+    public required bool Excluded { get; init; }
+}
+
+// POST /api/hotpatch/discovered-exclusions: discovered patches from the assembly loaded at
+// SourceAssemblyPath that the player left unchecked, to be skipped by later sync loads.
+internal sealed record ExcludeDiscoveredPatchesRequestDto
+{
+    public required string SourceAssemblyPath { get; init; }
+    public required IReadOnlyList<DiscoveredPatchRefDto> Patches { get; init; }
+}
+
+internal sealed record DiscoveredPatchRefDto
+{
+    public required MethodRefDto Target { get; init; }
+    public required MethodRefDto PatchMethod { get; init; }
+    public required string PatchType { get; init; }
+}
+
+internal sealed record ExcludeDiscoveredPatchesResultDto
+{
+    public required int ExcludedCount { get; init; }
 }
 
 // SourceAssemblyPath is required when the patch method comes from a player-loaded hot-patch
@@ -135,12 +184,15 @@ internal sealed record DiscoveredPatchDto
 // it through LiveAssemblyLoader the same way as always. It's omitted for a convenience patch,
 // whose PatchMethod already lives in an assembly resolvable straight off the AppDomain (see
 // ConveniencePatchDto's remarks) -- ServeApplyPatch falls back to that resolution when it's null.
+// IsDiscovered marks a patch applied from DiscoveredPatchesDialog, so sync loads treat it as
+// declared by the assembly's own attributes rather than as hand-picked.
 internal sealed record ApplyPatchRequestDto
 {
     public required MethodRefDto Target { get; init; }
     public required MethodRefDto PatchMethod { get; init; }
     public required string PatchType { get; init; }
     public string? SourceAssemblyPath { get; init; }
+    public bool IsDiscovered { get; init; }
 }
 
 internal sealed record ApplyPatchResultDto

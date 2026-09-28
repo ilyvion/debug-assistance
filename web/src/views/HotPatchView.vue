@@ -30,6 +30,8 @@ import type {
     DiscoveredPatch,
     HarmonyPatchTypeName,
     LoadedAssemblyEntry,
+    SyncFailure,
+    SyncSummary,
 } from '../types';
 
 const props = defineProps<{
@@ -61,10 +63,12 @@ const loadedGeneration = ref<number | null>(null);
 // `loadedPath` itself hasn't changed, instead of showing a stale browsed tree.
 const patchMethodPickerGeneration = ref(0);
 const removedNotice = ref<string[] | null>(null);
+// Set after a sync load, until dismissed or replaced by the next load.
+const syncSummary = ref<SyncSummary | null>(null);
 const loadError = ref<string | null>(null);
 const loading = ref(false);
-// Set while a reload of a path with patches still active from its previous generation is
-// awaiting the player's remove/keep choice, via ReloadPatchesDialog -- the load itself hasn't
+// Set while an advanced reload of a path with patches still active from its previous generation
+// is awaiting the player's remove/keep choice, via ReloadPatchesDialog -- the load itself hasn't
 // happened yet at this point.
 const pendingReload = ref<{ path: string; patches: ActivePatch[] } | null>(
     null,
@@ -74,7 +78,7 @@ const loadedAssemblies = ref<LoadedAssemblyEntry[]>([]);
 const showLoadedAssemblies = ref(false);
 const loadedAssembliesError = ref<string | null>(null);
 
-// Set right after a successful load/reload when PatchAttributeScanner found at least one
+// Set right after a successful advanced load when PatchAttributeScanner found at least one
 // [Harmony*]-attributed method with a resolvable target -- offered as a checklist so the player
 // doesn't have to pick target/patch method/patch type by hand for a project that already carries
 // them.
@@ -241,7 +245,10 @@ async function refreshActive() {
 
 void refreshActive();
 
-async function loadAssembly(removePatchIds?: string[]) {
+// A sync load (advanced false) replaces whatever an earlier build of the same path applied with
+// what this build declares, and reports what it did; an advanced load lets the player choose
+// through ReloadPatchesDialog and DiscoveredPatchesDialog instead.
+async function loadAssembly(advanced: boolean, removePatchIds?: string[]) {
     const path = assemblyPath.value.trim();
     if (!path) {
         return;
@@ -249,8 +256,13 @@ async function loadAssembly(removePatchIds?: string[]) {
     loading.value = true;
     loadError.value = null;
     removedNotice.value = null;
+    syncSummary.value = null;
     try {
-        const result = await loadHotPatchAssembly(path, removePatchIds);
+        const result = await loadHotPatchAssembly(
+            path,
+            advanced,
+            removePatchIds,
+        );
         if (result.needsConfirmation) {
             pendingReload.value = {
                 path,
@@ -264,6 +276,10 @@ async function loadAssembly(removePatchIds?: string[]) {
         patchMethod.value = null;
         patchMethodPickerGeneration.value++;
         await refreshLoadedAssemblies();
+        if (result.syncSummary) {
+            syncSummary.value = result.syncSummary;
+            await refreshActive();
+        }
         if (
             result.removedPatchDescriptions &&
             result.removedPatchDescriptions.length > 0
@@ -301,7 +317,30 @@ function selectLoadedAssembly(entry: LoadedAssemblyEntry) {
     patchMethodPickerGeneration.value++;
     loadError.value = null;
     removedNotice.value = null;
+    syncSummary.value = null;
     showLoadedAssemblies.value = false;
+}
+
+function syncSummaryIsEmpty(summary: SyncSummary): boolean {
+    return (
+        summary.replaced.length +
+            summary.added.length +
+            summary.removed.length +
+            summary.failed.length +
+            summary.skipped.length ===
+        0
+    );
+}
+
+function describeSyncFailure(failure: SyncFailure): string {
+    switch (failure.reason) {
+        case 'NotFound':
+            return t('HotPatch.SyncReasonNotFound');
+        case 'Incompatible':
+            return t('HotPatch.SyncReasonIncompatible');
+        case 'ApplyFailed':
+            return failure.error ?? t('HotPatch.ApplyFailed');
+    }
 }
 
 async function apply() {
@@ -668,19 +707,35 @@ async function onPatchesRemoved() {
                             mode="file"
                             extension=".dll"
                         />
-                        <button
-                            type="button"
-                            class="primary"
-                            :disabled="loading || assemblyPath.trim() === ''"
-                            @click="loadAssembly()"
-                        >
-                            {{
-                                loadedPath !== null &&
-                                loadedPath === assemblyPath.trim()
-                                    ? t('HotPatch.Reload')
-                                    : t('HotPatch.Load')
-                            }}
-                        </button>
+                        <div class="load-buttons">
+                            <button
+                                type="button"
+                                class="primary"
+                                :disabled="
+                                    loading || assemblyPath.trim() === ''
+                                "
+                                :title="t('HotPatch.LoadTooltip')"
+                                @click="loadAssembly(false)"
+                            >
+                                {{
+                                    loadedPath !== null &&
+                                    loadedPath === assemblyPath.trim()
+                                        ? t('HotPatch.Reload')
+                                        : t('HotPatch.Load')
+                                }}
+                            </button>
+                            <button
+                                type="button"
+                                class="advanced-load"
+                                :disabled="
+                                    loading || assemblyPath.trim() === ''
+                                "
+                                :title="t('HotPatch.AdvancedLoadTooltip')"
+                                @click="loadAssembly(true)"
+                            >
+                                {{ t('HotPatch.AdvancedLoad') }}
+                            </button>
+                        </div>
                         <p v-if="loadError" class="status error">
                             {{ loadError }}
                         </p>
@@ -697,8 +752,107 @@ async function onPatchesRemoved() {
                             v-if="pendingReload"
                             :patches="pendingReload.patches"
                             @cancel="cancelReload"
-                            @confirm="loadAssembly"
+                            @confirm="(ids) => loadAssembly(true, ids)"
                         />
+                        <div v-if="syncSummary" class="sync-summary">
+                            <div class="sync-summary-header">
+                                <p>{{ t('HotPatch.SyncSummaryTitle') }}</p>
+                                <button
+                                    type="button"
+                                    class="dismiss-sync-summary"
+                                    :title="t('HotPatch.Close')"
+                                    @click="syncSummary = null"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                            <p
+                                v-if="syncSummaryIsEmpty(syncSummary)"
+                                class="status empty"
+                            >
+                                {{ t('HotPatch.SyncNothing') }}
+                            </p>
+                            <template
+                                v-for="group in [
+                                    {
+                                        key: 'replaced',
+                                        label: 'HotPatch.SyncReplaced',
+                                        patches: syncSummary.replaced,
+                                    },
+                                    {
+                                        key: 'added',
+                                        label: 'HotPatch.SyncAdded',
+                                        patches: syncSummary.added,
+                                    },
+                                    {
+                                        key: 'removed',
+                                        label: 'HotPatch.SyncRemoved',
+                                        patches: syncSummary.removed,
+                                    },
+                                    {
+                                        key: 'skipped',
+                                        label: 'HotPatch.SyncSkipped',
+                                        patches: syncSummary.skipped,
+                                    },
+                                ]"
+                                :key="group.key"
+                            >
+                                <div
+                                    v-if="group.patches.length > 0"
+                                    :class="['sync-group', `sync-${group.key}`]"
+                                >
+                                    <p>
+                                        {{
+                                            t(group.label, group.patches.length)
+                                        }}
+                                    </p>
+                                    <ul>
+                                        <li
+                                            v-for="(
+                                                patch, index
+                                            ) in group.patches"
+                                            :key="index"
+                                        >
+                                            {{ patch.patchType }}
+                                            {{ patch.targetDescription }}
+                                            <span class="sync-patch-method">{{
+                                                patch.patchMethodDescription
+                                            }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </template>
+                            <div
+                                v-if="syncSummary.failed.length > 0"
+                                class="sync-group sync-failed"
+                            >
+                                <p>
+                                    {{
+                                        t(
+                                            'HotPatch.SyncFailed',
+                                            syncSummary.failed.length,
+                                        )
+                                    }}
+                                </p>
+                                <ul>
+                                    <li
+                                        v-for="(
+                                            failure, index
+                                        ) in syncSummary.failed"
+                                        :key="index"
+                                    >
+                                        {{ failure.patchType }}
+                                        {{ failure.targetDescription }}
+                                        <span class="sync-patch-method">{{
+                                            failure.patchMethodDescription
+                                        }}</span>
+                                        <span class="sync-failure-reason">{{
+                                            describeSyncFailure(failure)
+                                        }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
                         <div v-if="removedNotice" class="status warning">
                             <p>
                                 {{
@@ -1065,8 +1219,61 @@ section h4 {
     color: var(--text-muted);
 }
 
-.assembly-section button.primary {
+.load-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-top: 8px;
+}
+
+.sync-summary {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.sync-summary p {
+    margin: 0;
+}
+
+.sync-summary-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.dismiss-sync-summary {
+    border: none;
+    background: transparent;
+    padding: 2px 6px;
+}
+
+.sync-group {
+    margin-top: 6px;
+}
+
+.sync-group ul {
+    margin: 2px 0 0;
+    padding-left: 18px;
+}
+
+.sync-group li {
+    overflow-wrap: anywhere;
+}
+
+.sync-patch-method,
+.sync-failure-reason {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.sync-failed .sync-failure-reason {
+    color: var(--danger);
 }
 
 .scaffold-name-label {

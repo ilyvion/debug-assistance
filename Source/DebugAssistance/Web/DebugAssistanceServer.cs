@@ -208,6 +208,8 @@ internal sealed class DebugAssistanceServer(
             ),
             ("hotpatch", _, _, 3) when parts[2] == "remove-many" =>
                 HotPatchEndpoints.ServeRemoveManyPatches(ctx),
+            ("hotpatch", _, _, 3) when parts[2] == "discovered-exclusions" =>
+                HotPatchEndpoints.ServeExcludeDiscoveredPatches(ctx),
             ("hotpatch", _, _, 3) when parts[2] == "scaffold" => HotPatchEndpoints.ServeScaffold(
                 ctx
             ),

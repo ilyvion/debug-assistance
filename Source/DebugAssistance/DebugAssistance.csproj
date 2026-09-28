@@ -21,7 +21,11 @@
         DebugAssistance.Tests.
     -->
     <ItemGroup>
-        <PackageReference Include="ICSharpCode.Decompiler" Version="10.1.1.8388" PrivateAssets="all" />
+        <PackageReference
+            Include="ICSharpCode.Decompiler"
+            Version="10.1.1.8388"
+            PrivateAssets="all"
+        />
         <!--
             Lib.Harmony and ICSharpCode.Decompiler (via System.Reflection.Metadata) transitively
             pull different System.Memory versions; pinning one explicitly here is what actually
