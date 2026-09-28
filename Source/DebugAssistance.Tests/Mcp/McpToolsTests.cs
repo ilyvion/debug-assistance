@@ -30,7 +30,8 @@ internal static class McpToolsTests
             "Project",
             "/tmp/Project/bin/Debug/net481/Project.dll",
             3294,
-            hasDebugTask: true
+            hasDebugTask: true,
+            flatpakSandboxed: true
         );
         var toolNames = McpTools.All.Select(tool => tool.Name).ToHashSet();
 

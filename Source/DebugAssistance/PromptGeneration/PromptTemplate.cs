@@ -102,8 +102,8 @@ internal static class PromptTemplate
     {
         _ = sb.AppendLine("## Task");
         _ = sb.AppendLine(
-            $"Analyze the error above and write the Harmony patch most likely to get to the "
-                + $"bottom of it, in the starter project already generated at `{projectDirectory}` "
+            $"Analyze the error above and write the Harmony patch most likely to find the root "
+                + $"cause of it, in the starter project already generated at `{projectDirectory}` "
                 + "(see its `Patches.cs`)."
         );
         if (targetMethodDescription is { } target)
