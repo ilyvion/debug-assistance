@@ -24,6 +24,7 @@ import type {
     ProbeListEntry,
     SaveFileEntry,
     ScaffoldResult,
+    SetWatchResult,
     SuggestedProjectName,
     TypeEntry,
 } from './types';
@@ -262,6 +263,13 @@ export async function fetchLoadedHotPatchAssemblies(): Promise<
         '/api/hotpatch/loaded-assemblies',
     );
     return data.assemblies;
+}
+
+export async function setHotPatchAssemblyWatch(
+    path: string,
+    watching: boolean,
+): Promise<SetWatchResult> {
+    return postJson('/api/hotpatch/watch', { path, watching });
 }
 
 function setCompatibilityParams(

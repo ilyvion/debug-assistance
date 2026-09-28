@@ -219,6 +219,24 @@ export interface LoadedAssemblyEntry {
     path: string;
     assemblyName: string;
     generation: number;
+    watching: boolean;
+    // Null until the server has reloaded this path on its own while it was being watched.
+    lastAutoReload: AutoReload | null;
+}
+
+// One reload the server ran on its own after a watched assembly was rebuilt: generation and
+// syncSummary on success, error otherwise. sequence counts up across every path, so a newer
+// reload always has a higher one.
+export interface AutoReload {
+    sequence: number;
+    generation: number | null;
+    syncSummary: SyncSummary | null;
+    error: string | null;
+}
+
+export interface SetWatchResult {
+    path: string;
+    watching: boolean;
 }
 
 export interface ActivePatch {

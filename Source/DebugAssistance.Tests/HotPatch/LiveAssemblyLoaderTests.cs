@@ -228,4 +228,34 @@ internal static class LiveAssemblyLoaderTests
             )
             .Is.False();
     }
+
+    [Test]
+    public static void GetLoadedStampReturnsTheStampOfTheFileAsItWasLoaded()
+    {
+        var path = UniqueFixturePath();
+        File.WriteAllBytes(path, BuildFixtureBytes("Fixture.Marker"));
+        var loader = new LiveAssemblyLoader();
+        var before = FileStamp.Read(path);
+
+        _ = loader.Load(path);
+
+        Assert.That(before is not null && loader.GetLoadedStamp(path) == before).Is.True();
+    }
+
+    [Test]
+    public static void GetLoadedStampReturnsNullForAPathThatWasNeverLoaded() =>
+        Assert.That(new LiveAssemblyLoader().GetLoadedStamp(UniqueFixturePath()) is null).Is.True();
+
+    [Test]
+    public static void FileStampReadReturnsNullForAMissingFile() =>
+        Assert.That(FileStamp.Read(UniqueFixturePath()) is null).Is.True();
+
+    [Test]
+    public static void FileStampReadReportsTheFilesSize()
+    {
+        var path = UniqueFixturePath();
+        File.WriteAllBytes(path, new byte[42]);
+
+        Assert.That(FileStamp.Read(path)?.Length == 42).Is.True();
+    }
 }

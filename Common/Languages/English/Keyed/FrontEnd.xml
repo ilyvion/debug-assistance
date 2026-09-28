@@ -105,6 +105,11 @@
     <DebugAssistance.FrontEnd.HotPatch.SyncReasonNotFound>This build has no method with the same name and parameters.</DebugAssistance.FrontEnd.HotPatch.SyncReasonNotFound>
     <DebugAssistance.FrontEnd.HotPatch.SyncReasonIncompatible>This build's version of the method is no longer compatible with the target method.</DebugAssistance.FrontEnd.HotPatch.SyncReasonIncompatible>
     <DebugAssistance.FrontEnd.HotPatch.Loaded>Loaded {0}#{1}.</DebugAssistance.FrontEnd.HotPatch.Loaded>
+    <DebugAssistance.FrontEnd.HotPatch.Watch>Reload automatically when rebuilt</DebugAssistance.FrontEnd.HotPatch.Watch>
+    <DebugAssistance.FrontEnd.HotPatch.WatchTooltip>Checks this assembly's file about once a second. When it changes and a build has finished writing it, the assembly is reloaded and its patches synced with the new build, without clicking Reload. Lasts until the game is closed.</DebugAssistance.FrontEnd.HotPatch.WatchTooltip>
+    <DebugAssistance.FrontEnd.HotPatch.WatchingTag>reloads automatically</DebugAssistance.FrontEnd.HotPatch.WatchingTag>
+    <DebugAssistance.FrontEnd.HotPatch.AutoReloadFailed>Automatically reloading the rebuilt assembly failed: {0}</DebugAssistance.FrontEnd.HotPatch.AutoReloadFailed>
+    <DebugAssistance.FrontEnd.HotPatch.AutoSyncSummaryTitle>Rebuild detected: patches synced with the new build</DebugAssistance.FrontEnd.HotPatch.AutoSyncSummaryTitle>
     <DebugAssistance.FrontEnd.HotPatch.PatchesRemovedBeforeReload>{0} patch(es) removed before reload:</DebugAssistance.FrontEnd.HotPatch.PatchesRemovedBeforeReload>
     <DebugAssistance.FrontEnd.HotPatch.ReloadPatchesTitle>Patches from previous load</DebugAssistance.FrontEnd.HotPatch.ReloadPatchesTitle>
     <DebugAssistance.FrontEnd.HotPatch.ReloadWillLeaveOrRemovePatches>{0} patch(es) are currently active from the previous load of this assembly. Remove them, or keep them running against the old code?</DebugAssistance.FrontEnd.HotPatch.ReloadWillLeaveOrRemovePatches>

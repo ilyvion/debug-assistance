@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A 'Reload automatically when rebuilt' checkbox for the loaded patch assembly in the Hot Patch view. While it's on, rebuilding the assembly reloads it and syncs its patches by itself once the build has finished writing the file, without going back to the browser to click Reload. The result shows up in the Hot Patch view and as an in-game message, including when the reload failed. Assemblies set to reload automatically are marked in the 'Already loaded assemblies' list. The setting lasts until the game is closed.
+
 ### Changed
 
 - Loading or reloading a patch assembly in the Hot Patch view now syncs its patches automatically instead of asking through two dialogs: patches from earlier builds of the same file are removed, every patch the new build declares with `[HarmonyPatch]` attributes is applied, and patches you picked by hand are re-applied to the new build's method with the same name and parameters. A summary under the Load button lists what was replaced, added, removed, and anything that couldn't be carried over (with the reason). Pre-configured patches you uncheck in the checklist, or remove from the active patches list, stay left out on later loads. The previous step-by-step flow is still available through the new 'Advanced load…' button.

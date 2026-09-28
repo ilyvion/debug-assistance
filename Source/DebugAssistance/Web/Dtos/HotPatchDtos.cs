@@ -126,6 +126,32 @@ internal sealed record LoadedAssemblyDto
     public required string Path { get; init; }
     public required string AssemblyName { get; init; }
     public required int Generation { get; init; }
+    public required bool Watching { get; init; }
+
+    // Null until AssemblyWatcher has reloaded this path while it was being watched.
+    public AutoReloadDto? LastAutoReload { get; init; }
+}
+
+// HotPatch.AutoReloadResult, shaped for the wire: Generation and SyncSummary on success, Error
+// otherwise. Sequence counts up across every path.
+internal sealed record AutoReloadDto
+{
+    public required int Sequence { get; init; }
+    public int? Generation { get; init; }
+    public SyncSummaryDto? SyncSummary { get; init; }
+    public string? Error { get; init; }
+}
+
+internal sealed record SetWatchRequestDto
+{
+    public required string Path { get; init; }
+    public bool Watching { get; init; }
+}
+
+internal sealed record SetWatchResultDto
+{
+    public required string Path { get; init; }
+    public required bool Watching { get; init; }
 }
 
 internal sealed record LoadedAssemblyListDto

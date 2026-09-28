@@ -18,6 +18,7 @@ import {
     removeActiveProbe,
     removeProbeHit,
     saveCapture,
+    setHotPatchAssemblyWatch,
 } from '../src/api';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -321,6 +322,27 @@ function postedBody(fetchMock: ReturnType<typeof vi.fn>): unknown {
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     return JSON.parse(init.body as string);
 }
+
+describe('setHotPatchAssemblyWatch', () => {
+    it('posts the path and the watch state', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(
+                jsonResponse({ path: '/dev/patch.dll', watching: true }),
+            );
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(
+            setHotPatchAssemblyWatch('/dev/patch.dll', true),
+        ).resolves.toEqual({ path: '/dev/patch.dll', watching: true });
+
+        expect(fetchMock.mock.calls[0][0]).toBe('/api/hotpatch/watch');
+        expect(postedBody(fetchMock)).toEqual({
+            path: '/dev/patch.dll',
+            watching: true,
+        });
+    });
+});
 
 describe('loadHotPatchAssembly', () => {
     it('posts the advanced flag alongside the path', async () => {

@@ -25,9 +25,15 @@ internal static class HotPatchEndpoints
             : ServeSyncLoad(ctx, path);
     }
 
-    private static bool ServeSyncLoad(HttpListenerContext ctx, string path)
+    // Held for the whole of every load and the patch changes that go with it, since a load can come
+    // from a web request and from AssemblyWatcher at the same time.
+    private static readonly object LoadLock = new();
+
+    // A sync load of `path`, shared by ServeSyncLoad and AssemblyWatcher. Throws what
+    // LiveAssemblyLoader.Load throws when the file can't be read or loaded.
+    internal static (LoadedAssembly Loaded, SyncResult Sync) SyncLoad(string path)
     {
-        try
+        lock (LoadLock)
         {
             var loaded = LoadAndInvalidateCaches(path);
             var previous = HotPatchSync.PreviousGenerationPatches(
@@ -44,6 +50,15 @@ internal static class HotPatchEndpoints
                 previous,
                 PatchAttributeScanner.Scan(loaded.Assembly)
             );
+            return (loaded, result);
+        }
+    }
+
+    private static bool ServeSyncLoad(HttpListenerContext ctx, string path)
+    {
+        try
+        {
+            var (loaded, result) = SyncLoad(path);
             ctx.Response.WriteJson(
                 new LoadAssemblyResultDto
                 {
@@ -105,10 +120,15 @@ internal static class HotPatchEndpoints
 
         try
         {
-            var loaded = LoadAndInvalidateCaches(path);
-            var removedPatches = removePatchIds is { Count: > 0 }
-                ? DebugAssistanceMod.HotPatchManager.RemoveMany(removePatchIds)
-                : [];
+            LoadedAssembly loaded;
+            IReadOnlyList<OnTheFlyPatch> removedPatches;
+            lock (LoadLock)
+            {
+                loaded = LoadAndInvalidateCaches(path);
+                removedPatches = removePatchIds is { Count: > 0 }
+                    ? DebugAssistanceMod.HotPatchManager.RemoveMany(removePatchIds)
+                    : [];
+            }
             var discoveredPatches = PatchAttributeScanner.Scan(loaded.Assembly);
             ctx.Response.WriteJson(
                 new LoadAssemblyResultDto
@@ -152,9 +172,11 @@ internal static class HotPatchEndpoints
     // GET /api/hotpatch/loaded-assemblies: every path already loaded this session, at its current
     // generation, so the patch-assembly picker can switch straight into a browsed method tree for
     // one of these without ever calling ServeLoadAssembly (and thus without risking its
-    // reload-confirmation prompt).
+    // reload-confirmation prompt). Also carries each path's watch state and latest watcher-triggered
+    // reload, which the hot-patch panel polls this for.
     internal static bool ServeLoadedAssemblies(HttpListenerContext ctx)
     {
+        var watcher = DebugAssistanceMod.AssemblyWatcher;
         var entries = DebugAssistanceMod
             .LiveAssemblyLoader.GetAllLoaded()
             .Select(entry => new LoadedAssemblyDto
@@ -163,10 +185,49 @@ internal static class HotPatchEndpoints
                 AssemblyName =
                     entry.Loaded.Assembly.GetName().Name ?? entry.Loaded.Assembly.FullName,
                 Generation = entry.Loaded.Generation,
+                Watching = watcher.IsWatching(entry.Path),
+                LastAutoReload = watcher.LastResult(entry.Path) is { } result
+                    ? ToDto(result)
+                    : null,
             })
             .OrderBy(entry => entry.AssemblyName, StringComparer.OrdinalIgnoreCase)
             .ToList();
         ctx.Response.WriteJson(new LoadedAssemblyListDto { Assemblies = entries });
+        return true;
+    }
+
+    // POST /api/hotpatch/watch: turns AssemblyWatcher on or off for an already loaded path.
+    internal static bool ServeSetWatch(HttpListenerContext ctx)
+    {
+        var body = ctx.Request.ReadJson<SetWatchRequestDto>();
+        if (body?.Path is not { } path || string.IsNullOrWhiteSpace(path))
+        {
+            return ctx.Response.WriteJsonError(400, "path is required");
+        }
+
+        if (body.Watching)
+        {
+            if (DebugAssistanceMod.LiveAssemblyLoader.GetLoaded(path) is null)
+            {
+                return ctx.Response.WriteJsonError(
+                    400,
+                    "path is not currently loaded — load it first"
+                );
+            }
+            DebugAssistanceMod.AssemblyWatcher.Watch(path);
+        }
+        else
+        {
+            DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
+        }
+
+        ctx.Response.WriteJson(
+            new SetWatchResultDto
+            {
+                Path = path,
+                Watching = DebugAssistanceMod.AssemblyWatcher.IsWatching(path),
+            }
+        );
         return true;
     }
 
@@ -936,6 +997,15 @@ internal static class HotPatchEndpoints
             Removed = [.. result.Removed.Select(ToDto)],
             Failed = [.. result.Failed.Select(ToDto)],
             Skipped = [.. result.Skipped.Select(patch => ToDto(patch, sourceAssemblyPath))],
+        };
+
+    internal static AutoReloadDto ToDto(AutoReloadResult result) =>
+        new()
+        {
+            Sequence = result.Sequence,
+            Generation = result.Loaded?.Generation,
+            SyncSummary = result.Sync is { } sync ? ToDto(sync, result.Path) : null,
+            Error = result.Error,
         };
 
     internal static SyncFailureDto ToDto(SyncFailure failure) =>

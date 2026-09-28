@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     applyHotPatch,
@@ -15,11 +15,14 @@ import {
     loadHotPatchAssembly,
     removeManyHotPatches,
     scaffoldHotPatchProject,
+    setHotPatchAssemblyWatch,
 } from '../src/api';
 import { settings } from '../src/settings';
 import type {
     ActivePatch,
+    AutoReload,
     BrowsedMethod,
+    LoadedAssemblyEntry,
     MethodSearchResult,
     SyncSummary,
 } from '../src/types';
@@ -40,6 +43,7 @@ vi.mock('../src/api', () => ({
     loadHotPatchAssembly: vi.fn(),
     removeManyHotPatches: vi.fn(),
     scaffoldHotPatchProject: vi.fn(),
+    setHotPatchAssemblyWatch: vi.fn(),
 }));
 
 // The real t() falls back to the raw, argument-free key when no translation was fetched (not
@@ -141,7 +145,13 @@ async function loadAssembly(
         removedPatchDescriptions: [],
     });
     vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
-        { path: '/dev/patch.dll', assemblyName: 'MyPatch', generation },
+        {
+            path: '/dev/patch.dll',
+            assemblyName: 'MyPatch',
+            generation,
+            watching: false,
+            lastAutoReload: null,
+        },
     ]);
     await wrapper
         .find('.assembly-section .path-input')
@@ -233,7 +243,13 @@ describe('HotPatchView', () => {
             ],
         });
         vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
-            { path: '/dev/patch.dll', assemblyName: 'MyPatch', generation: 1 },
+            {
+                path: '/dev/patch.dll',
+                assemblyName: 'MyPatch',
+                generation: 1,
+                watching: false,
+                lastAutoReload: null,
+            },
         ]);
         await wrapper
             .find('.assembly-section .path-input')
@@ -311,7 +327,13 @@ describe('HotPatchView', () => {
         });
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce([]);
         vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
-            { path: '/dev/patch.dll', assemblyName: 'MyPatch', generation: 2 },
+            {
+                path: '/dev/patch.dll',
+                assemblyName: 'MyPatch',
+                generation: 2,
+                watching: false,
+                lastAutoReload: null,
+            },
         ]);
 
         await wrapper
@@ -354,7 +376,13 @@ describe('HotPatchView', () => {
             removedPatchDescriptions: [],
         });
         vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
-            { path: '/dev/patch.dll', assemblyName: 'MyPatch', generation: 2 },
+            {
+                path: '/dev/patch.dll',
+                assemblyName: 'MyPatch',
+                generation: 2,
+                watching: false,
+                lastAutoReload: null,
+            },
         ]);
 
         await wrapper
@@ -540,6 +568,8 @@ describe('HotPatchView', () => {
                 path: '/dev/other.dll',
                 assemblyName: 'OtherPatch',
                 generation: 3,
+                watching: false,
+                lastAutoReload: null,
             },
         ]);
         const wrapper = await mountPanel();
@@ -1358,5 +1388,193 @@ describe('HotPatchView', () => {
                     .element as HTMLInputElement
             ).value,
         ).toBe('');
+    });
+});
+
+describe('HotPatchView watching', () => {
+    function loadedEntry(
+        overrides: Partial<LoadedAssemblyEntry> = {},
+    ): LoadedAssemblyEntry {
+        return {
+            path: '/dev/patch.dll',
+            assemblyName: 'MyPatch',
+            generation: 1,
+            watching: false,
+            lastAutoReload: null,
+            ...overrides,
+        };
+    }
+
+    function emptySummary(): SyncSummary {
+        return {
+            replaced: [],
+            added: [],
+            removed: [],
+            failed: [],
+            skipped: [],
+        };
+    }
+
+    // Only the loaded-assemblies poll's setInterval is faked; setTimeout stays real so
+    // flushMicrotasks still works.
+    async function poll(entries: LoadedAssemblyEntry[]) {
+        vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce(entries);
+        vi.advanceTimersByTime(2000);
+        await flushMicrotasks();
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        localStorage.clear();
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.mocked(fetchHotPatchAssemblies).mockResolvedValue([]);
+        vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValue([]);
+        vi.mocked(fetchActiveHotPatches).mockResolvedValue([]);
+        vi.mocked(fetchSuggestedScaffoldProjectName).mockResolvedValue(
+            'DebugAssistancePatch',
+        );
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('offers the watch toggle only once an assembly is loaded', async () => {
+        const wrapper = await mountPanel();
+        expect(wrapper.find('.watch-toggle').exists()).toBe(false);
+
+        await loadAssembly(wrapper);
+
+        expect(wrapper.find('.watch-toggle').exists()).toBe(true);
+    });
+
+    it('turns watching on for the loaded path and shows the server state', async () => {
+        const wrapper = await mountPanel();
+        await loadAssembly(wrapper);
+        vi.mocked(setHotPatchAssemblyWatch).mockResolvedValueOnce({
+            path: '/dev/patch.dll',
+            watching: true,
+        });
+        vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
+            loadedEntry({ watching: true }),
+        ]);
+
+        await wrapper.find('.watch-toggle').setValue(true);
+        await flushMicrotasks();
+
+        expect(setHotPatchAssemblyWatch).toHaveBeenCalledWith(
+            '/dev/patch.dll',
+            true,
+        );
+        expect(
+            (wrapper.find('.watch-toggle').element as HTMLInputElement).checked,
+        ).toBe(true);
+    });
+
+    it('shows an error when turning watching on fails', async () => {
+        const wrapper = await mountPanel();
+        await loadAssembly(wrapper);
+        vi.mocked(setHotPatchAssemblyWatch).mockRejectedValueOnce(
+            new Error('not loaded'),
+        );
+
+        await wrapper.find('.watch-toggle').setValue(true);
+        await flushMicrotasks();
+
+        expect(wrapper.find('.watch-error').text()).toBe('not loaded');
+    });
+
+    it('shows a reload the server ran on its own for the loaded assembly', async () => {
+        const wrapper = await mountPanel();
+        await loadAssembly(wrapper);
+        const reload: AutoReload = {
+            sequence: 1,
+            generation: 2,
+            syncSummary: emptySummary(),
+            error: null,
+        };
+        const activeFetchesBefore = vi.mocked(fetchActiveHotPatches).mock.calls
+            .length;
+
+        await poll([
+            loadedEntry({
+                generation: 2,
+                watching: true,
+                lastAutoReload: reload,
+            }),
+        ]);
+
+        expect(wrapper.find('.assembly-section').text()).toContain(
+            'HotPatch.Loaded(MyPatch, 2)',
+        );
+        expect(wrapper.find('.sync-summary').text()).toContain(
+            'HotPatch.AutoSyncSummaryTitle',
+        );
+        expect(vi.mocked(fetchActiveHotPatches).mock.calls.length).toBe(
+            activeFetchesBefore + 1,
+        );
+    });
+
+    it('shows a failed automatic reload as a load error', async () => {
+        const wrapper = await mountPanel();
+        await loadAssembly(wrapper);
+
+        await poll([
+            loadedEntry({
+                watching: true,
+                lastAutoReload: {
+                    sequence: 1,
+                    generation: null,
+                    syncSummary: null,
+                    error: 'bad image',
+                },
+            }),
+        ]);
+
+        expect(wrapper.find('.assembly-section .status.error').text()).toBe(
+            'HotPatch.AutoReloadFailed(bad image)',
+        );
+    });
+
+    it('does not report reloads that happened before the panel opened', async () => {
+        const earlier: AutoReload = {
+            sequence: 5,
+            generation: 3,
+            syncSummary: emptySummary(),
+            error: null,
+        };
+        vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
+            loadedEntry({
+                generation: 3,
+                watching: true,
+                lastAutoReload: earlier,
+            }),
+        ]);
+        const wrapper = await mountPanel();
+        await wrapper.find('.loaded-assemblies > button').trigger('click');
+        await wrapper.find('.loaded-assemblies .entry').trigger('click');
+
+        await poll([
+            loadedEntry({
+                generation: 3,
+                watching: true,
+                lastAutoReload: earlier,
+            }),
+        ]);
+
+        expect(wrapper.find('.sync-summary').exists()).toBe(false);
+    });
+
+    it('marks watched assemblies in the already-loaded list', async () => {
+        vi.mocked(fetchLoadedHotPatchAssemblies).mockResolvedValueOnce([
+            loadedEntry({ watching: true }),
+        ]);
+        const wrapper = await mountPanel();
+
+        await wrapper.find('.loaded-assemblies > button').trigger('click');
+
+        expect(wrapper.find('.loaded-assemblies .watching-tag').text()).toBe(
+            'HotPatch.WatchingTag',
+        );
     });
 });

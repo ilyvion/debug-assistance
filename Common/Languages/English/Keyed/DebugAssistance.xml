@@ -22,4 +22,6 @@
     <DebugAssistance.Settings.ProbeMaxInvocations>Max probe invocations: </DebugAssistance.Settings.ProbeMaxInvocations>
     <DebugAssistance.Settings.SearchCacheTtlSeconds>Method search cache lifetime (seconds): </DebugAssistance.Settings.SearchCacheTtlSeconds>
     <DebugAssistance.Settings.SearchCacheMaxEntries>Method search cache size (searches): </DebugAssistance.Settings.SearchCacheMaxEntries>
+    <DebugAssistance.HotPatch.AutoReloaded>Reloaded {0}#{1}: {2} patch(es) replaced, {3} added, {4} removed, {5} failed.</DebugAssistance.HotPatch.AutoReloaded>
+    <DebugAssistance.HotPatch.AutoReloadFailed>Automatically reloading {0} failed: {1}</DebugAssistance.HotPatch.AutoReloadFailed>
 </LanguageData>

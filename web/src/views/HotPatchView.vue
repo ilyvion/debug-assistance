@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import {
     addProbe,
@@ -12,6 +12,7 @@ import {
     loadHotPatchAssembly,
     removeActiveProbe,
     scaffoldHotPatchProject,
+    setHotPatchAssemblyWatch,
 } from '../api';
 import ConveniencePatchesDialog from '../components/ConveniencePatchesDialog.vue';
 import DiscoveredPatchesDialog from '../components/DiscoveredPatchesDialog.vue';
@@ -65,6 +66,8 @@ const patchMethodPickerGeneration = ref(0);
 const removedNotice = ref<string[] | null>(null);
 // Set after a sync load, until dismissed or replaced by the next load.
 const syncSummary = ref<SyncSummary | null>(null);
+// Whether syncSummary came from a reload the server ran on its own for a watched assembly.
+const syncSummaryIsAutomatic = ref(false);
 const loadError = ref<string | null>(null);
 const loading = ref(false);
 // Set while an advanced reload of a path with patches still active from its previous generation
@@ -77,6 +80,18 @@ const pendingReload = ref<{ path: string; patches: ActivePatch[] } | null>(
 const loadedAssemblies = ref<LoadedAssemblyEntry[]>([]);
 const showLoadedAssemblies = ref(false);
 const loadedAssembliesError = ref<string | null>(null);
+
+const loadedPathWatching = computed(
+    () =>
+        loadedAssemblies.value.find((entry) => entry.path === loadedPath.value)
+            ?.watching ?? false,
+);
+const settingWatch = ref(false);
+const watchError = ref<string | null>(null);
+
+// The highest AutoReload.sequence already seen. Null until the first fetch, which only records it,
+// so reloads that happened before the panel opened aren't reported as new.
+let lastSeenAutoReloadSequence: number | null = null;
 
 // Set right after a successful advanced load when PatchAttributeScanner found at least one
 // [Harmony*]-attributed method with a resolvable target -- offered as a checklist so the player
@@ -96,6 +111,67 @@ async function refreshLoadedAssemblies() {
         loadedAssembliesError.value = null;
     } catch (err) {
         loadedAssembliesError.value = describeError(err);
+        return;
+    }
+    await showNewAutoReloads();
+}
+
+// Reflects reloads the server ran on its own for watched assemblies: the active-patch list for
+// any of them, and the load status and sync summary for the one currently loaded here.
+async function showNewAutoReloads() {
+    const reloads = loadedAssemblies.value.flatMap((entry) =>
+        entry.lastAutoReload ? [{ entry, reload: entry.lastAutoReload }] : [],
+    );
+    const highestSequence = Math.max(
+        0,
+        ...reloads.map(({ reload }) => reload.sequence),
+    );
+    const previousSequence = lastSeenAutoReloadSequence;
+    lastSeenAutoReloadSequence = Math.max(
+        previousSequence ?? 0,
+        highestSequence,
+    );
+    if (previousSequence === null || highestSequence <= previousSequence) {
+        return;
+    }
+
+    const current = reloads.find(
+        ({ entry, reload }) =>
+            entry.path === loadedPath.value &&
+            reload.sequence > previousSequence,
+    );
+    if (current) {
+        const { entry, reload } = current;
+        removedNotice.value = null;
+        if (reload.error !== null) {
+            loadError.value = t('HotPatch.AutoReloadFailed', reload.error);
+            syncSummary.value = null;
+        } else {
+            loadError.value = null;
+            loadedAssemblyName.value = entry.assemblyName;
+            loadedGeneration.value = reload.generation ?? entry.generation;
+            patchMethod.value = null;
+            patchMethodPickerGeneration.value++;
+            syncSummary.value = reload.syncSummary;
+            syncSummaryIsAutomatic.value = true;
+        }
+    }
+    await refreshActive();
+}
+
+async function setWatch(watching: boolean) {
+    if (!loadedPath.value) {
+        return;
+    }
+    settingWatch.value = true;
+    watchError.value = null;
+    try {
+        await setHotPatchAssemblyWatch(loadedPath.value, watching);
+        await refreshLoadedAssemblies();
+    } catch (err) {
+        watchError.value = describeError(err);
+    } finally {
+        settingWatch.value = false;
     }
 }
 
@@ -136,6 +212,7 @@ const addProbeError = ref<string | null>(null);
 const pendingRemoveProbe = ref<string | null>(null);
 
 const ACTIVE_PROBES_POLL_INTERVAL_MS = 3000;
+const LOADED_ASSEMBLIES_POLL_INTERVAL_MS = 2000;
 
 async function refreshActiveProbes() {
     try {
@@ -147,6 +224,7 @@ async function refreshActiveProbes() {
 }
 
 let activeProbesPollHandle: number | undefined;
+let loadedAssembliesPollHandle: number | undefined;
 
 onMounted(() => {
     void refreshActiveProbes();
@@ -154,11 +232,18 @@ onMounted(() => {
         () => void refreshActiveProbes(),
         ACTIVE_PROBES_POLL_INTERVAL_MS,
     );
+    loadedAssembliesPollHandle = window.setInterval(
+        () => void refreshLoadedAssemblies(),
+        LOADED_ASSEMBLIES_POLL_INTERVAL_MS,
+    );
 });
 
 onUnmounted(() => {
     if (activeProbesPollHandle !== undefined) {
         window.clearInterval(activeProbesPollHandle);
+    }
+    if (loadedAssembliesPollHandle !== undefined) {
+        window.clearInterval(loadedAssembliesPollHandle);
     }
 });
 
@@ -257,6 +342,8 @@ async function loadAssembly(advanced: boolean, removePatchIds?: string[]) {
     loadError.value = null;
     removedNotice.value = null;
     syncSummary.value = null;
+    syncSummaryIsAutomatic.value = false;
+    watchError.value = null;
     try {
         const result = await loadHotPatchAssembly(
             path,
@@ -318,6 +405,7 @@ function selectLoadedAssembly(entry: LoadedAssemblyEntry) {
     loadError.value = null;
     removedNotice.value = null;
     syncSummary.value = null;
+    watchError.value = null;
     showLoadedAssemblies.value = false;
 }
 
@@ -748,6 +836,28 @@ async function onPatchesRemoved() {
                                 )
                             }}
                         </p>
+                        <label
+                            v-if="loadedPath"
+                            class="watch-label"
+                            :title="t('HotPatch.WatchTooltip')"
+                        >
+                            <input
+                                type="checkbox"
+                                class="watch-toggle"
+                                :checked="loadedPathWatching"
+                                :disabled="settingWatch"
+                                @change="
+                                    setWatch(
+                                        ($event.target as HTMLInputElement)
+                                            .checked,
+                                    )
+                                "
+                            />
+                            {{ t('HotPatch.Watch') }}
+                        </label>
+                        <p v-if="watchError" class="status error watch-error">
+                            {{ watchError }}
+                        </p>
                         <ReloadPatchesDialog
                             v-if="pendingReload"
                             :patches="pendingReload.patches"
@@ -756,7 +866,13 @@ async function onPatchesRemoved() {
                         />
                         <div v-if="syncSummary" class="sync-summary">
                             <div class="sync-summary-header">
-                                <p>{{ t('HotPatch.SyncSummaryTitle') }}</p>
+                                <p>
+                                    {{
+                                        syncSummaryIsAutomatic
+                                            ? t('HotPatch.AutoSyncSummaryTitle')
+                                            : t('HotPatch.SyncSummaryTitle')
+                                    }}
+                                </p>
                                 <button
                                     type="button"
                                     class="dismiss-sync-summary"
@@ -909,6 +1025,13 @@ async function onPatchesRemoved() {
                                         <span class="name"
                                             >{{ entry.assemblyName }}#{{
                                                 entry.generation
+                                            }}</span
+                                        >
+                                        <span
+                                            v-if="entry.watching"
+                                            class="watching-tag"
+                                            >{{
+                                                t('HotPatch.WatchingTag')
                                             }}</span
                                         >
                                         <span class="meta">{{
@@ -1368,6 +1491,21 @@ section h4 {
     white-space: nowrap;
     color: var(--text-muted);
     font-size: 12px;
+}
+
+.loaded-assemblies .watching-tag {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.watch-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 13px;
+    width: fit-content;
 }
 
 .active-list-toolbar {

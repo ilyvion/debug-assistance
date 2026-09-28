@@ -203,6 +203,7 @@ internal sealed class DebugAssistanceServer(
             ("saves", "load", null, 4) => SavesEndpoints.ServeLoadCapture(ctx, parts[2]),
             ("hotpatch", _, _, 3) when parts[2] == "assembly" =>
                 HotPatchEndpoints.ServeLoadAssembly(ctx),
+            ("hotpatch", _, _, 3) when parts[2] == "watch" => HotPatchEndpoints.ServeSetWatch(ctx),
             ("hotpatch", _, _, 3) when parts[2] == "apply" => HotPatchEndpoints.ServeApplyPatch(
                 ctx
             ),

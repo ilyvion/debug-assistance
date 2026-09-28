@@ -4,7 +4,7 @@ DebugAssistance is a RimWorld mod split across a C# backend and a Vue/TypeScript
 
 - **Backend** (`Source/DebugAssistance/`): runs inside RimWorld. `Source/DebugAssistance/Web/DebugAssistanceServer.cs` hosts the HTTP server; `Source/DebugAssistance/Web/*Endpoints.cs` define the routes; `Source/DebugAssistance/Web/Dtos/*.cs` define the request/response shapes.
 - **Frontend** (`web/`): a Vue 3 + TypeScript SPA. `web/src/api.ts` is the only place that calls the backend's HTTP endpoints; `web/src/types.ts` declares the TypeScript shapes those calls consume.
-- **Served build output** (`Site/`): the committed, built-and-checked-in output of `web/`. `web/vite.config.ts` sets `outDir: '../Site'`, and `Source/DebugAssistance/Web/DebugAssistanceServer.cs` serves static files straight out of the mod's `Site/` folder at runtime — there is no build step in the mod's own load process. `.github/workflows/ci.yml` and `release.yml` package `Site` as an extra file alongside the compiled assembly.
+- **Served build output** (`Site/`): the gitignored, built-and-checked-in output of `web/`. `web/vite.config.ts` sets `outDir: '../Site'`, and `Source/DebugAssistance/Web/DebugAssistanceServer.cs` serves static files straight out of the mod's `Site/` folder at runtime — it is built automatically when building the mod through an MSBuild target. `.github/workflows/ci.yml` and `release.yml` package `Site` as an extra file alongside the compiled assembly.
 
 ## Keeping backend and frontend in sync
 

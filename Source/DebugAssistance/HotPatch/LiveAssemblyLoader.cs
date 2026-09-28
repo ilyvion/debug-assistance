@@ -54,13 +54,38 @@ internal sealed class LiveAssemblyLoader
     internal IReadOnlyList<(string Path, LoadedAssembly Loaded)> GetAllLoaded() =>
         [.. _loadedByPath.Select(entry => (entry.Key, entry.Value))];
 
+    // The file's stamp as read just before its current generation's bytes were, so a write that
+    // lands after that read still differs from it. Locked because AssemblyWatcher reads it from its
+    // own thread.
+    private readonly Dictionary<string, FileStamp> _stampByPath = [];
+
+    internal FileStamp? GetLoadedStamp(string path)
+    {
+        lock (_stampByPath)
+        {
+            return _stampByPath.TryGetValue(path, out var stamp) ? stamp : null;
+        }
+    }
+
     internal LoadedAssembly Load(string path)
     {
+        var stamp = FileStamp.Read(path);
         var assembly = Assembly.Load(MakeIdentityUnique(File.ReadAllBytes(path)));
         var generation = _generationByPath[path] = _generationByPath.GetValueOrDefault(path) + 1;
         var loaded = new LoadedAssembly(assembly, generation);
         _loadedByPath[path] = loaded;
         _pathByAssembly[assembly] = path;
+        lock (_stampByPath)
+        {
+            if (stamp is { } loadedStamp)
+            {
+                _stampByPath[path] = loadedStamp;
+            }
+            else
+            {
+                _ = _stampByPath.Remove(path);
+            }
+        }
         return loaded;
     }
 

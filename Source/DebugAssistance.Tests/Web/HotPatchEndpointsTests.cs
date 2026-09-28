@@ -915,6 +915,128 @@ internal static class HotPatchEndpointsTests
             })
             .Does.Not.Throw();
 
+    // Watching needs the path loaded first; once watched, a rebuild of the file is sync-reloaded by
+    // the running AssemblyWatcher on its own and reported through the loaded-assemblies listing.
+    [Test]
+    public static void WatchedAssemblyIsReloadedAutomaticallyAfterARebuild() =>
+        Assert
+            .ThatFunc(() =>
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
+                _ = Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"DAWatch_{Guid.NewGuid():N}.dll");
+                var escapedPath = path.Replace("\\", "\\\\", StringComparison.Ordinal);
+
+                var port = FindFreeTcpPort();
+                using var server = new DebugAssistanceServer(
+                    port,
+                    Path.GetTempPath(),
+                    allowExternalConnections: false
+                );
+
+                var thread = new Thread(server.Start);
+                thread.Start();
+                Thread.Sleep(200);
+
+                (HttpStatusCode Status, string Json) Send(string route, string? body)
+                {
+                    using var client = new HttpClient();
+                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/{route}");
+                    using var response = body is null
+                        ? client.GetAsync(uri).GetAwaiter().GetResult()
+                        : client
+                            .PostAsync(
+                                uri,
+                                new StringContent(body, Encoding.UTF8, "application/json")
+                            )
+                            .GetAwaiter()
+                            .GetResult();
+                    return (
+                        response.StatusCode,
+                        response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                    );
+                }
+
+                string SetWatch(bool watching)
+                {
+                    return $$"""{"path":"{{escapedPath}}","watching":{{(watching ? "true" : "false")}}}""";
+                }
+
+                try
+                {
+                    var (unloadedStatus, _) = Send("watch", SetWatch(true));
+                    if (unloadedStatus != HttpStatusCode.BadRequest)
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected 400 watching an unloaded path, got {(int)unloadedStatus}"
+                        );
+                    }
+
+                    WriteAttributedPatchAssembly(path);
+                    _ = Send("assembly", $$"""{"path":"{{escapedPath}}"}""");
+
+                    var (watchStatus, watchJson) = Send("watch", SetWatch(true));
+                    if (
+                        watchStatus != HttpStatusCode.OK
+                        || !watchJson.Contains("\"watching\":true", StringComparison.Ordinal)
+                    )
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected the path to be watched, got {(int)watchStatus}: {watchJson}"
+                        );
+                    }
+
+                    WriteAttributedPatchAssembly(path);
+                    var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+                    string listing;
+                    do
+                    {
+                        Thread.Sleep(250);
+                        listing = Send("loaded-assemblies", null).Json;
+                    } while (
+                        !listing.Contains("\"lastAutoReload\":{", StringComparison.Ordinal)
+                        && DateTime.UtcNow < deadline
+                    );
+
+                    if (
+                        !Regex.IsMatch(
+                            listing,
+                            "\"lastAutoReload\":\\{[^{]*\"generation\":2,\"syncSummary\":\\{\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"
+                        )
+                    )
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected an automatic reload to generation 2 replacing the patch, got: {listing}"
+                        );
+                    }
+
+                    var (unwatchStatus, unwatchJson) = Send("watch", SetWatch(false));
+                    if (
+                        unwatchStatus != HttpStatusCode.OK
+                        || !unwatchJson.Contains("\"watching\":false", StringComparison.Ordinal)
+                    )
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected the path to be unwatched, got {(int)unwatchStatus}: {unwatchJson}"
+                        );
+                    }
+                }
+                finally
+                {
+                    DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
+                    _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
+                        .. DebugAssistanceMod
+                            .HotPatchManager.ActivePatches.Where(patch =>
+                                patch.SourceAssemblyPath == path
+                            )
+                            .Select(patch => patch.Id),
+                    ]);
+                    server.Stop();
+                    _ = thread.Join(TimeSpan.FromSeconds(5));
+                }
+            })
+            .Does.Not.Throw();
+
     // A dozen distinctively-named methods for ServeMethodList's pagination test below -- more than
     // SearchPageSize (10), so a filter matching all of them exercises both a full first page and a
     // partial second page. Sits in this test assembly rather than a built fixture DLL since a

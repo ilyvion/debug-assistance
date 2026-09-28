@@ -23,6 +23,15 @@ internal partial class DebugAssistanceMod
 
     internal static DiscoveredPatchExclusions DiscoveredPatchExclusions { get; } = new();
 
+    internal static AssemblyWatcher AssemblyWatcher { get; } =
+        new(
+            FileStamp.Read,
+            LiveAssemblyLoader.GetLoadedStamp,
+            HotPatchEndpoints.SyncLoad,
+            AutoReloadMessage.Post,
+            startTimer: true
+        );
+
     internal static ConveniencePatchRegistry ConveniencePatchRegistry { get; } = new();
 
     internal static DebugAssistanceWebServer WebServer { get; private set; } = null!;
