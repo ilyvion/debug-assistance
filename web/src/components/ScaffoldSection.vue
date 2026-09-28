@@ -18,8 +18,9 @@ const props = defineProps<{
     // The target the hot patch view opened with; only read once, to seed the project name.
     initialTarget: BrowsedMethod | null;
     targetMethod: BrowsedMethod | null;
-    // Identifies which captured error the debug-prompt button describes. Null when there is no
-    // error to attribute a prompt to, so that button never renders at all.
+    // Identifies which captured error or probe hit the debug-prompt button and the generated
+    // project's DEBUG-TASK.md describe. Null when there is none to attribute a prompt to, so that
+    // button never renders at all.
     dedupeKey: string | null;
 }>();
 
@@ -36,6 +37,7 @@ const projectName = ref('');
 const scaffolding = ref(false);
 const scaffoldError = ref<string | null>(null);
 const scaffoldSuccess = ref<string | null>(null);
+const scaffoldAgentFilesNote = ref<string | null>(null);
 // The last successfully scaffolded project's directory -- the debug-prompt button below needs a
 // real, existing project to point the AI agent at, so it stays disabled until this is set.
 const scaffoldedProjectDirectory = ref<string | null>(null);
@@ -64,11 +66,13 @@ async function scaffold() {
     scaffolding.value = true;
     scaffoldError.value = null;
     scaffoldSuccess.value = null;
+    scaffoldAgentFilesNote.value = null;
     try {
         const result = await scaffoldHotPatchProject(
             trimmedDirectory,
             trimmedProjectName,
             props.targetMethod ? toMethodRef(props.targetMethod) : null,
+            props.dedupeKey,
         );
         if (result.success) {
             scaffoldedProjectDirectory.value =
@@ -80,6 +84,13 @@ async function scaffold() {
                 'HotPatch.ScaffoldSuccess',
                 result.projectDirectory ?? trimmedDirectory,
             );
+            scaffoldAgentFilesNote.value = result.agentFiles.includes(
+                'DEBUG-TASK.md',
+            )
+                ? t('HotPatch.ScaffoldWroteDebugTask')
+                : result.agentFiles.includes('CLAUDE.md')
+                  ? t('HotPatch.ScaffoldWroteAgentInstructions')
+                  : null;
         } else {
             scaffoldError.value = result.error ?? t('HotPatch.ScaffoldFailed');
         }
@@ -159,6 +170,9 @@ async function copyDebugPrompt() {
         </p>
         <p v-if="scaffoldSuccess" class="status">
             {{ scaffoldSuccess }}
+        </p>
+        <p v-if="scaffoldAgentFilesNote" class="status agent-files-note">
+            {{ scaffoldAgentFilesNote }}
         </p>
         <p v-if="debugPromptCopied" class="status">
             {{ t('HotPatch.CopyDebugPromptCopied') }}

@@ -419,4 +419,37 @@ internal static class PromptTemplateTests
 
         Assert.That(prompt.Contains("`Some.Type.Method`", StringComparison.Ordinal)).Is.True();
     }
+
+    [Test]
+    public static void BuildIncludesTheErrorsCode()
+    {
+        var error = new CapturedError(
+            "System.Exception",
+            "boom",
+            "at Foo.Bar()",
+            [],
+            DateTime.UtcNow
+        );
+
+        var prompt = PromptTemplate.Build(error);
+
+        Assert.That(prompt.Contains($"`{error.Code}`", StringComparison.Ordinal)).Is.True();
+    }
+
+    [Test]
+    public static void BuildIncludesTheProbeHitsCode()
+    {
+        var hit = new CapturedProbeHit(
+            "Some.Type",
+            "Method",
+            "Some.Type.Method()",
+            "at Foo.Bar()",
+            [],
+            DateTime.UtcNow
+        );
+
+        var prompt = PromptTemplate.Build(hit);
+
+        Assert.That(prompt.Contains($"`{hit.Code}`", StringComparison.Ordinal)).Is.True();
+    }
 }

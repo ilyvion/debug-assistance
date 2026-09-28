@@ -466,15 +466,19 @@ export async function removeManyHotPatches(ids: string[]): Promise<string[]> {
     return body.removedIds;
 }
 
+// sourceId names the captured error or probe hit the project is generated from, if any, so the
+// project's DEBUG-TASK.md can describe it.
 export async function scaffoldHotPatchProject(
     directoryPath: string,
     projectName: string,
     target: MethodRef | null,
+    sourceId: string | null,
 ): Promise<ScaffoldResult> {
     return postJson('/api/hotpatch/scaffold', {
         directoryPath,
         projectName,
         target,
+        sourceId,
     });
 }
 

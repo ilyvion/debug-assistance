@@ -100,4 +100,17 @@ internal static class ProbeRouteResolverTests
         Assert.That(ReferenceEquals(hit, capturedHit)).Is.True();
         Assert.That(ReferenceEquals(frame, second)).Is.True();
     }
+
+    [Test]
+    public static void FindHitAlsoFindsAnEntryByItsCodeIgnoringCase()
+    {
+        var hit = MakeHit();
+
+        var result = ProbeRouteResolver.FindHit(
+            [MakeHit("b"), hit],
+            string.Concat(hit.Code.Select(char.ToLowerInvariant))
+        );
+
+        Assert.That(ReferenceEquals(result, hit)).Is.True();
+    }
 }

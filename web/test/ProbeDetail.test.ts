@@ -29,6 +29,7 @@ function flushMicrotasks(): Promise<void> {
 function detail(overrides: Partial<ProbeDetailModel> = {}): ProbeDetailModel {
     return {
         dedupeKey: 'key',
+        code: 'CODE01',
         targetDeclaringTypeName: 'Some.Type',
         targetMethodName: 'Method',
         targetDisplayName: 'Some.Type.Method()',
@@ -55,6 +56,15 @@ describe('ProbeDetail', () => {
 
         expect(wrapper.find('h2').text()).toBe('Some.Type.Method()');
         expect(wrapper.text()).toContain('ProbeDetail.SeenSummary(3');
+    });
+
+    it("shows the probe hit's code", async () => {
+        vi.mocked(fetchProbeDetail).mockResolvedValueOnce(detail());
+
+        const wrapper = mount(ProbeDetail, { props: { dedupeKey: 'key' } });
+        await flushMicrotasks();
+
+        expect(wrapper.text()).toContain('Common.EntryCode(CODE01)');
     });
 
     it('shows the load error message when fetching fails', async () => {

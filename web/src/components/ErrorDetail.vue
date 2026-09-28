@@ -6,6 +6,7 @@ import { formatErrorTitle } from '../errorTitle';
 import { settings } from '../settings';
 import { t } from '../translations';
 import type { BrowsedMethod, ErrorDetail } from '../types';
+import EntryCodeLine from './EntryCodeLine.vue';
 import FrameRow from './FrameRow.vue';
 
 const props = defineProps<{
@@ -194,6 +195,7 @@ function formatDate(iso: string): string {
                         )
                     }}
                 </p>
+                <EntryCodeLine :code="detail.code" />
                 <p v-if="detail.harmonyRefHash != null" class="meta">
                     {{
                         t(

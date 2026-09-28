@@ -20,6 +20,9 @@ internal sealed class CapturedError : IExposable
     // so it survives round-tripping through save/load for merge-vs-replace dedup.
 #pragma warning disable IDE0032
     private string _dedupeKey;
+
+    // EntryCode; unique within its CaptureStore, which reassigns it on a clash.
+    private string _code;
 #pragma warning restore IDE0032
 
     // Parsed from a HarmonyMod "[Ref {hash:X}]" log prefix when present, purely so the player can
@@ -39,6 +42,7 @@ internal sealed class CapturedError : IExposable
     public DateTime LastSeen { get; private set; }
     public int OccurrenceCount => _occurrenceCount;
     public string DedupeKey => _dedupeKey;
+    public string Code => _code;
 
     public int? HarmonyRefHash
     {
@@ -64,11 +68,14 @@ internal sealed class CapturedError : IExposable
         LastSeen = timestamp;
         _occurrenceCount = 1;
         _dedupeKey = ComputeDedupeKey(errorTypeName, message, rawStackTrace, _innerCauses);
+        _code = EntryCode.Generate();
     }
 
 #pragma warning disable CS8618 // Only for scribing
     private CapturedError() { }
 #pragma warning restore CS8618
+
+    internal void RegenerateCode() => _code = EntryCode.Generate();
 
     internal void RecordOccurrence(DateTime timestamp)
     {
@@ -146,11 +153,13 @@ internal sealed class CapturedError : IExposable
         Scribe_Values.Look(ref _occurrenceCount, "occurrenceCount");
         Scribe_Values.Look(ref _dedupeKey!, "dedupeKey");
         Scribe_Values.Look(ref _harmonyRefHash, "harmonyRefHash");
+        Scribe_Values.Look(ref _code!, "code");
 
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {
             _frames ??= [];
             _innerCauses ??= [];
+            _code ??= EntryCode.Generate();
         }
     }
 }

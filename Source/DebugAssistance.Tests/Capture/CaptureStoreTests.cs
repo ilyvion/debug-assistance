@@ -216,4 +216,45 @@ internal static class CaptureStoreTests
 
         Assert.That(clearedCount).Is.EqualTo(0);
     }
+
+    [Test]
+    public static void AddingAnEntryWhoseCodeClashesGivesItANewCode()
+    {
+        var store = new CaptureStore();
+        var first = MakeError(message: "first");
+        var second = MakeError(message: "second");
+        AccessTools.Field(typeof(CapturedError), "_code").SetValue(second, first.Code);
+
+        _ = store.Add(first);
+        _ = store.Add(second);
+
+        Assert.That(second.Code == first.Code).Is.False();
+    }
+
+    [Test]
+    public static void MergingAnEntryWhoseCodeClashesGivesItANewCode()
+    {
+        var store = new CaptureStore();
+        var first = MakeError(message: "first");
+        var second = MakeError(message: "second");
+        AccessTools.Field(typeof(CapturedError), "_code").SetValue(second, first.Code);
+
+        _ = store.Add(first);
+        store.Merge([second]);
+
+        Assert.That(second.Code == first.Code).Is.False();
+    }
+
+    [Test]
+    public static void ARepeatOccurrenceKeepsTheExistingEntrysCode()
+    {
+        var store = new CaptureStore();
+        var first = MakeError();
+        var code = first.Code;
+
+        _ = store.Add(first);
+        var result = store.Add(MakeError());
+
+        Assert.That(result.Code).Is.EqualTo(code);
+    }
 }

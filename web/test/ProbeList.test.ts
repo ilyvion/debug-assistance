@@ -7,6 +7,7 @@ import type { ProbeListEntry } from '../src/types';
 function entry(dedupeKey: string): ProbeListEntry {
     return {
         dedupeKey,
+        code: `CODE-${dedupeKey}`,
         targetDeclaringTypeName: 'Some.Type',
         targetMethodName: 'Method',
         targetDisplayName: `Some.Type.Method${dedupeKey}`,

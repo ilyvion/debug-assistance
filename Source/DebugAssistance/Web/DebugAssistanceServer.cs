@@ -1,16 +1,17 @@
 using System.Net;
 using DebugAssistance.Capture;
+using DebugAssistance.Mcp;
 using DebugAssistance.Web.Dtos;
 
 namespace DebugAssistance.Web;
 
 // HttpListener-based server for the web Error Inspector (hand-rolled JSON routing, no
 // ASP.NET/Kestrel dependency): static files under siteFolder (the built web/ frontend) for
-// anything under GET that isn't an API route, plus JSON routes under /api/ dispatched out to a
+// anything under GET that isn't an API route, JSON routes under /api/ dispatched out to a
 // static endpoint class per feature area (ErrorsEndpoints, DecompileEndpoints, SavesEndpoints,
 // FileBrowserEndpoints, SettingsEndpoint, ProbesEndpoints, ProbeDecompileEndpoints) so each
 // route's handling logic sits alongside the rest of that feature's code rather than all in one
-// file.
+// file, and the MCP server at /mcp (McpEndpoint).
 [HotSwappable]
 internal sealed class DebugAssistanceServer(
     int port,
@@ -106,6 +107,7 @@ internal sealed class DebugAssistanceServer(
         {
             _ = req.HttpMethod switch
             {
+                _ when parts is ["mcp"] => McpEndpoint.Handle(ctx, allowExternalConnections),
                 "GET" when parts.ElementAtOrDefault(0) == "api" => HandleApiGet(ctx, parts),
                 "POST" when parts.ElementAtOrDefault(0) == "api" => HandleApiPost(ctx, parts),
                 "DELETE" when parts.ElementAtOrDefault(0) == "api" => HandleApiDelete(ctx, parts),
@@ -142,7 +144,7 @@ internal sealed class DebugAssistanceServer(
                 _ => WriteNotFound(ctx),
             },
             ("hotpatch", 4) when parts[2] == "scaffold" && parts[3] == "suggested-name" =>
-                HotPatchEndpoints.ServeSuggestScaffoldName(ctx),
+                ScaffoldEndpoints.ServeSuggestScaffoldName(ctx),
             ("probes", 2) => ProbesEndpoints.ServeProbeList(ctx),
             ("probes", 3) when parts[2] == "active" => ProbesEndpoints.ServeActiveProbes(ctx),
             ("probes", 3) => ProbesEndpoints.ServeProbeDetail(ctx, parts[2]),
@@ -211,7 +213,7 @@ internal sealed class DebugAssistanceServer(
                 HotPatchEndpoints.ServeRemoveManyPatches(ctx),
             ("hotpatch", _, _, 3) when parts[2] == "discovered-exclusions" =>
                 HotPatchEndpoints.ServeExcludeDiscoveredPatches(ctx),
-            ("hotpatch", _, _, 3) when parts[2] == "scaffold" => HotPatchEndpoints.ServeScaffold(
+            ("hotpatch", _, _, 3) when parts[2] == "scaffold" => ScaffoldEndpoints.ServeScaffold(
                 ctx
             ),
             ("hotpatch", _, _, 3) when parts[2] == "debug-prompt" =>

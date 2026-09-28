@@ -145,6 +145,7 @@ internal static class PromptTemplate
     private static void AppendErrorSummary(StringBuilder sb, CapturedError error)
     {
         _ = sb.AppendLine("## Error");
+        _ = sb.AppendLine($"- **DebugAssistance error code:** `{error.Code}`");
         _ = sb.AppendLine($"- **Type:** `{error.ErrorTypeName}`");
         _ = sb.AppendLine($"- **Message:** {error.Message}");
         _ = sb.AppendLine(
@@ -156,6 +157,7 @@ internal static class PromptTemplate
     private static void AppendProbeSummary(StringBuilder sb, CapturedProbeHit hit)
     {
         _ = sb.AppendLine("## Probe");
+        _ = sb.AppendLine($"- **DebugAssistance probe hit code:** `{hit.Code}`");
         _ = sb.AppendLine($"- **Target method:** `{hit.TargetDisplayName}`");
         _ = sb.AppendLine(
             $"- **Occurrences:** {hit.OccurrenceCount} (first {hit.FirstSeen:u}, last {hit.LastSeen:u})"

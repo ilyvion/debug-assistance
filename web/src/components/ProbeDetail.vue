@@ -5,6 +5,7 @@ import { fetchProbeAiPrompt, fetchProbeDetail } from '../api';
 import { settings } from '../settings';
 import { t } from '../translations';
 import type { BrowsedMethod, ProbeDetail } from '../types';
+import EntryCodeLine from './EntryCodeLine.vue';
 import FrameRow from './FrameRow.vue';
 
 const props = defineProps<{
@@ -122,6 +123,7 @@ function formatDate(iso: string): string {
                         )
                     }}
                 </p>
+                <EntryCodeLine :code="detail.code" />
             </header>
 
             <button

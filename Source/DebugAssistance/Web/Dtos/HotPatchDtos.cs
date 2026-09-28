@@ -256,20 +256,25 @@ internal sealed record RemoveManyPatchesResultDto
 
 // Target is optional: an arbitrary-method scaffold (the from-scratch entry point) has no
 // method to reflect a signature-matched stub from, and ProjectScaffolder already handles a null
-// targetMethod by emitting the generic stub.
+// targetMethod by emitting the generic stub. SourceId optionally names the captured error or probe
+// hit (by dedupe key or code) the project is generated from, for its DEBUG-TASK.md.
 internal sealed record ScaffoldRequestDto
 {
     public required string DirectoryPath { get; init; }
     public required string ProjectName { get; init; }
     public MethodRefDto? Target { get; init; }
+    public string? SourceId { get; init; }
 }
 
+// AgentFiles lists the AI agent files (CLAUDE.md, DEBUG-TASK.md) written into the project, by
+// file name.
 internal sealed record ScaffoldResultDto
 {
     public required bool Success { get; init; }
     public string? Error { get; init; }
     public string? ProjectDirectory { get; init; }
     public string? ExpectedAssemblyPath { get; init; }
+    public required IReadOnlyList<string> AgentFiles { get; init; }
 }
 
 internal sealed record SuggestedProjectNameDto

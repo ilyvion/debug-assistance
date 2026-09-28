@@ -7,10 +7,10 @@ namespace DebugAssistance.Web;
 // ErrorRouteResolver's own reason for existing as a separate, unit-testable class.
 internal static class ProbeRouteResolver
 {
-    internal static CapturedProbeHit? FindHit(
-        IReadOnlyList<CapturedProbeHit> entries,
-        string dedupeKey
-    ) => entries.FirstOrDefault(h => h.DedupeKey == dedupeKey);
+    // `id` is either the entry's DedupeKey or its (case-insensitive) Code.
+    internal static CapturedProbeHit? FindHit(IReadOnlyList<CapturedProbeHit> entries, string id) =>
+        entries.FirstOrDefault(h => h.DedupeKey == id)
+        ?? entries.FirstOrDefault(h => EntryCode.Matches(h.Code, id));
 
     internal static bool ResolveFrame(
         IReadOnlyList<CapturedProbeHit> entries,

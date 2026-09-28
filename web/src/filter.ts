@@ -2,7 +2,7 @@ import type { ErrorListEntry } from './types';
 
 // Pure filter/sort logic for the error list pane, mirroring the mod's own
 // (deleted) ErrorListFilter.cs: case-insensitive substring match against
-// the error's own type/message and its top frame's resolved mod name,
+// the error's own code/type/message and its top frame's resolved mod name,
 // most-recently-seen first.
 export function matchesFilter(
     entry: ErrorListEntry,
@@ -14,6 +14,7 @@ export function matchesFilter(
     }
 
     const haystacks = [
+        entry.code,
         entry.errorTypeName,
         entry.message,
         entry.topFrameModName ?? '',

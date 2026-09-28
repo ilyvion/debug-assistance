@@ -7,6 +7,7 @@ namespace DebugAssistance.Capture;
 // other mods can rewrite log text between here and whatever eventually reaches that Unity event, so
 // LogCaptureHook.Handle (which listens to that event) never tries to correlate against it — this
 // patch hands the message and its already-correlated trace straight to LogCaptureHook instead.
+// Every message, whatever its type, is also recorded into the RecentLogBuffer.
 [HarmonyPatch]
 [HarmonyPriority(Priority.First)]
 internal static class LogMessageEnqueueCapturePatch
@@ -14,15 +15,18 @@ internal static class LogMessageEnqueueCapturePatch
     private static CaptureStore? _store;
     private static RawCaptureRingBuffer? _ringBuffer;
     private static Func<bool>? _captureEnabled;
+    private static RecentLogBuffer? _recentLog;
 
     internal static void Initialize(
         CaptureStore store,
         RawCaptureRingBuffer ringBuffer,
+        RecentLogBuffer recentLog,
         Func<bool>? captureEnabled = null
     )
     {
         _store = store;
         _ringBuffer = ringBuffer;
+        _recentLog = recentLog;
         _captureEnabled = captureEnabled ?? (() => DebugAssistanceMod.Settings.ErrorCaptureEnabled);
     }
 
@@ -36,6 +40,8 @@ internal static class LogMessageEnqueueCapturePatch
 
     private static void Prefix(LogMessage msg)
     {
+        _recentLog?.Add(msg.type, msg.text, msg.StackTrace, DateTime.UtcNow);
+
         if (_store is null || _ringBuffer is null || msg.type != LogMessageType.Error)
         {
             return;

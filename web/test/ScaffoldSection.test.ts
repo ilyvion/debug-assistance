@@ -114,6 +114,7 @@ describe('ScaffoldSection', () => {
         const wrapper = await mountSection({ targetMethod });
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: true,
+            agentFiles: [],
         });
 
         await wrapper.find('.scaffold-name-input').setValue(' MyProject ');
@@ -126,6 +127,7 @@ describe('ScaffoldSection', () => {
                 assemblyFullName: targetMethod.assemblyFullName,
                 metadataToken: 2,
             },
+            null,
         );
         expect(wrapper.find('.status:not(.error)').text()).toBe(
             'HotPatch.ScaffoldSuccess(/dev/patches/Generated)',
@@ -138,6 +140,7 @@ describe('ScaffoldSection', () => {
             success: true,
             projectDirectory: '/dev/patches/Generated',
             expectedAssemblyPath: '/dev/patches/Generated/bin/Generated.dll',
+            agentFiles: [],
         });
 
         await generate(wrapper);
@@ -151,6 +154,7 @@ describe('ScaffoldSection', () => {
         const wrapper = await mountSection();
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: true,
+            agentFiles: [],
         });
 
         await generate(wrapper);
@@ -162,6 +166,7 @@ describe('ScaffoldSection', () => {
         const wrapper = await mountSection();
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: false,
+            agentFiles: [],
         });
 
         await generate(wrapper);
@@ -182,6 +187,7 @@ describe('ScaffoldSection', () => {
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: true,
             projectDirectory: '/dev/patches/Generated/MyProject',
+            agentFiles: [],
         });
         await generate(wrapper);
         vi.mocked(fetchHotPatchDebugPrompt).mockResolvedValueOnce(
@@ -198,5 +204,62 @@ describe('ScaffoldSection', () => {
         );
         expect(writeText).toHaveBeenCalledWith('# the prompt');
         expect(wrapper.text()).toContain('HotPatch.CopyDebugPromptCopied');
+    });
+
+    it('names the error or probe hit it was opened from as the project source', async () => {
+        const wrapper = await mountSection({ dedupeKey: 'error-key' });
+        vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
+            success: true,
+            agentFiles: [],
+        });
+
+        await generate(wrapper);
+
+        expect(scaffoldHotPatchProject).toHaveBeenCalledWith(
+            '/dev/patches/Generated',
+            'DebugAssistancePatch',
+            null,
+            'error-key',
+        );
+    });
+
+    it('tells the player about the DEBUG-TASK.md when one was written', async () => {
+        const wrapper = await mountSection({ dedupeKey: 'error-key' });
+        vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
+            success: true,
+            agentFiles: ['CLAUDE.md', 'DEBUG-TASK.md'],
+        });
+
+        await generate(wrapper);
+
+        expect(wrapper.find('.agent-files-note').text()).toBe(
+            'HotPatch.ScaffoldWroteDebugTask',
+        );
+    });
+
+    it('tells the player about the CLAUDE.md when only that was written', async () => {
+        const wrapper = await mountSection();
+        vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
+            success: true,
+            agentFiles: ['CLAUDE.md'],
+        });
+
+        await generate(wrapper);
+
+        expect(wrapper.find('.agent-files-note').text()).toBe(
+            'HotPatch.ScaffoldWroteAgentInstructions',
+        );
+    });
+
+    it('says nothing about agent files when none were written', async () => {
+        const wrapper = await mountSection();
+        vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
+            success: true,
+            agentFiles: [],
+        });
+
+        await generate(wrapper);
+
+        expect(wrapper.find('.agent-files-note').exists()).toBe(false);
     });
 });

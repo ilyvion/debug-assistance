@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
     <DebugAssistance.FrontEnd.Common.Unresolved>unresolved</DebugAssistance.FrontEnd.Common.Unresolved>
+    <DebugAssistance.FrontEnd.Common.EntryCode>Code: {0}</DebugAssistance.FrontEnd.Common.EntryCode>
+    <DebugAssistance.FrontEnd.Common.CopyEntryCode>Copy</DebugAssistance.FrontEnd.Common.CopyEntryCode>
+    <DebugAssistance.FrontEnd.Common.CopyEntryCodeTooltip>Copy this code, e.g. to tell an AI agent connected to DebugAssistance's MCP server which entry you mean.</DebugAssistance.FrontEnd.Common.CopyEntryCodeTooltip>
+    <DebugAssistance.FrontEnd.Common.CopyEntryCodeCopied>Copied.</DebugAssistance.FrontEnd.Common.CopyEntryCodeCopied>
 
     <DebugAssistance.FrontEnd.App.ErrorsTitle>Errors</DebugAssistance.FrontEnd.App.ErrorsTitle>
     <DebugAssistance.FrontEnd.App.FilterPlaceholder>Filter errors…</DebugAssistance.FrontEnd.App.FilterPlaceholder>
@@ -9,7 +13,7 @@
 
     <DebugAssistance.FrontEnd.ErrorList.Empty>No errors have been captured yet.</DebugAssistance.FrontEnd.ErrorList.Empty>
     <DebugAssistance.FrontEnd.ErrorList.NoMatches>No matches.</DebugAssistance.FrontEnd.ErrorList.NoMatches>
-    <DebugAssistance.FrontEnd.ErrorList.EntrySummary>{0} · ×{1} · last seen {2}</DebugAssistance.FrontEnd.ErrorList.EntrySummary>
+    <DebugAssistance.FrontEnd.ErrorList.EntrySummary>{3} · {0} · ×{1} · last seen {2}</DebugAssistance.FrontEnd.ErrorList.EntrySummary>
     <DebugAssistance.FrontEnd.ErrorList.DismissTooltip>Dismiss this error.</DebugAssistance.FrontEnd.ErrorList.DismissTooltip>
     <DebugAssistance.FrontEnd.ErrorList.MarkAllSeen>Mark all as seen</DebugAssistance.FrontEnd.ErrorList.MarkAllSeen>
     <DebugAssistance.FrontEnd.ErrorList.ClearAll>Clear all</DebugAssistance.FrontEnd.ErrorList.ClearAll>
@@ -153,6 +157,8 @@
     <DebugAssistance.FrontEnd.HotPatch.ScaffoldProjectNameLabel>Project name</DebugAssistance.FrontEnd.HotPatch.ScaffoldProjectNameLabel>
     <DebugAssistance.FrontEnd.HotPatch.Generate>Generate</DebugAssistance.FrontEnd.HotPatch.Generate>
     <DebugAssistance.FrontEnd.HotPatch.ScaffoldSuccess>Project generated at {0}.</DebugAssistance.FrontEnd.HotPatch.ScaffoldSuccess>
+    <DebugAssistance.FrontEnd.HotPatch.ScaffoldWroteAgentInstructions>It includes a CLAUDE.md telling AI agents how to build it and work with the running game through DebugAssistance's MCP server.</DebugAssistance.FrontEnd.HotPatch.ScaffoldWroteAgentInstructions>
+    <DebugAssistance.FrontEnd.HotPatch.ScaffoldWroteDebugTask>It includes a CLAUDE.md telling AI agents how to build it and work with the running game through DebugAssistance's MCP server, and a DEBUG-TASK.md describing the task: open the project in your AI agent and ask it to work on DEBUG-TASK.md.</DebugAssistance.FrontEnd.HotPatch.ScaffoldWroteDebugTask>
     <DebugAssistance.FrontEnd.HotPatch.ScaffoldFailed>Generating the project failed.</DebugAssistance.FrontEnd.HotPatch.ScaffoldFailed>
     <DebugAssistance.FrontEnd.HotPatch.CopyDebugPrompt>Generate and copy debug prompt</DebugAssistance.FrontEnd.HotPatch.CopyDebugPrompt>
     <DebugAssistance.FrontEnd.HotPatch.CopyDebugPromptTooltip>Copy a Markdown-formatted prompt asking an AI agent to analyze this error and write the fix as a hot patch in the project generated above.</DebugAssistance.FrontEnd.HotPatch.CopyDebugPromptTooltip>
@@ -187,7 +193,7 @@
 
     <DebugAssistance.FrontEnd.ProbeList.Empty>No probe hits have been captured yet.</DebugAssistance.FrontEnd.ProbeList.Empty>
     <DebugAssistance.FrontEnd.ProbeList.NoMatches>No matches.</DebugAssistance.FrontEnd.ProbeList.NoMatches>
-    <DebugAssistance.FrontEnd.ProbeList.EntrySummary>{0} · ×{1} · last seen {2}</DebugAssistance.FrontEnd.ProbeList.EntrySummary>
+    <DebugAssistance.FrontEnd.ProbeList.EntrySummary>{3} · {0} · ×{1} · last seen {2}</DebugAssistance.FrontEnd.ProbeList.EntrySummary>
     <DebugAssistance.FrontEnd.ProbeList.DismissTooltip>Dismiss this probe hit.</DebugAssistance.FrontEnd.ProbeList.DismissTooltip>
     <DebugAssistance.FrontEnd.ProbeList.ClearAll>Clear all</DebugAssistance.FrontEnd.ProbeList.ClearAll>
     <DebugAssistance.FrontEnd.ProbeList.ClearAllConfirm>Dismiss all {0} captured probe hit(s)? This cannot be undone.</DebugAssistance.FrontEnd.ProbeList.ClearAllConfirm>

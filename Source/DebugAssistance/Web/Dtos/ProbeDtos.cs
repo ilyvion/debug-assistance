@@ -5,6 +5,7 @@ namespace DebugAssistance.Web.Dtos;
 internal sealed record ProbeListEntryDto
 {
     public required string DedupeKey { get; init; }
+    public required string Code { get; init; }
     public required string TargetDeclaringTypeName { get; init; }
     public required string TargetMethodName { get; init; }
     public required string TargetDisplayName { get; init; }
@@ -22,6 +23,7 @@ internal sealed record ProbeListResponseDto
 internal sealed record ProbeDetailDto
 {
     public required string DedupeKey { get; init; }
+    public required string Code { get; init; }
     public required string TargetDeclaringTypeName { get; init; }
     public required string TargetMethodName { get; init; }
     public required string TargetDisplayName { get; init; }

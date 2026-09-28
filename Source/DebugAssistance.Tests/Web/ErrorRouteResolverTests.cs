@@ -236,4 +236,17 @@ internal static class ErrorRouteResolverTests
         Assert.That(error is null).Is.True();
         Assert.That(ReferenceEquals(frame, secondCauseFrame)).Is.True();
     }
+
+    [Test]
+    public static void FindErrorAlsoFindsAnEntryByItsCodeIgnoringCaseAndSurroundingSpace()
+    {
+        var error = MakeError();
+
+        var result = ErrorRouteResolver.FindError(
+            [MakeError("b"), error],
+            $" {string.Concat(error.Code.Select(char.ToLowerInvariant))} "
+        );
+
+        Assert.That(ReferenceEquals(result, error)).Is.True();
+    }
 }

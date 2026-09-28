@@ -133,6 +133,7 @@ internal static class CapturedErrorExposeDataTests
         Assert.That(roundTripped.Message).Is.EqualTo(original.Message);
         Assert.That(roundTripped.RawStackTrace).Is.EqualTo(original.RawStackTrace);
         Assert.That(roundTripped.DedupeKey).Is.EqualTo(original.DedupeKey);
+        Assert.That(roundTripped.Code).Is.EqualTo(original.Code);
         Assert.That(roundTripped.FirstSeen).Is.EqualTo(original.FirstSeen);
         Assert.That(roundTripped.LastSeen).Is.EqualTo(original.LastSeen);
         Assert.That(roundTripped.OccurrenceCount).Is.EqualTo(original.OccurrenceCount);

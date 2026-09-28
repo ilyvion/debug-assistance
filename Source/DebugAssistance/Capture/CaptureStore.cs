@@ -21,8 +21,7 @@ internal sealed class CaptureStore(Func<int>? maxCapturedEntries = null)
                 return existing;
             }
 
-            _entries.Add(candidate);
-            _byKey[candidate.DedupeKey] = candidate;
+            Insert(candidate);
             EvictOverCap();
 
             return candidate;
@@ -46,12 +45,22 @@ internal sealed class CaptureStore(Func<int>? maxCapturedEntries = null)
                     continue;
                 }
 
-                _entries.Add(candidate);
-                _byKey[candidate.DedupeKey] = candidate;
+                Insert(candidate);
             }
 
             EvictOverCap();
         }
+    }
+
+    private void Insert(CapturedError candidate)
+    {
+        while (_entries.Any(entry => entry.Code == candidate.Code))
+        {
+            candidate.RegenerateCode();
+        }
+
+        _entries.Add(candidate);
+        _byKey[candidate.DedupeKey] = candidate;
     }
 
     // Clears the current in-memory set before merging `loaded` in, per the confirmed load-flow

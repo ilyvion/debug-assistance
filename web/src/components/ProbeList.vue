@@ -80,6 +80,7 @@ function confirmClearAll() {
                             entry.topFrameModName ?? t('Common.Unresolved'),
                             entry.occurrenceCount,
                             formatDate(entry.lastSeen),
+                            entry.code,
                         )
                     }}
                 </div>

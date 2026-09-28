@@ -146,4 +146,18 @@ internal static class ProbeHitStoreTests
         Assert.That(clearedCount).Is.EqualTo(2);
         Assert.ThatCollection(store.Snapshot()).Has.Count(0);
     }
+
+    [Test]
+    public static void AddingAHitWhoseCodeClashesGivesItANewCode()
+    {
+        var store = new ProbeHitStore();
+        var first = MakeHit(trace: "first");
+        var second = MakeHit(trace: "second");
+        AccessTools.Field(typeof(CapturedProbeHit), "_code").SetValue(second, first.Code);
+
+        _ = store.Add(first);
+        _ = store.Add(second);
+
+        Assert.That(second.Code == first.Code).Is.False();
+    }
 }

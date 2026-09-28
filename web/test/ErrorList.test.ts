@@ -13,6 +13,7 @@ vi.mock('../src/api', () => ({
 function entry(dedupeKey: string): ErrorListEntry {
     return {
         dedupeKey,
+        code: `CODE-${dedupeKey}`,
         errorTypeName: 'System.Exception',
         message: `message ${dedupeKey}`,
         occurrenceCount: 1,

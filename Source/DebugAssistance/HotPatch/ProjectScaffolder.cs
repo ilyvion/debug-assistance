@@ -38,12 +38,14 @@ internal static class ProjectScaffolder
     // new projectName subdirectory created inside it (also projectName's own <ProjectName> and the
     // .csproj's file name), so a non-empty directoryPath is fine as long as that subdirectory
     // doesn't already exist. Refuses (without writing anything) if that subdirectory already
-    // exists and isn't empty, or if projectName wouldn't make a valid file name.
+    // exists and isn't empty, or if projectName wouldn't make a valid file name. extraFiles (file
+    // name -> content) are written into the project directory alongside the generated sources.
     internal static ScaffoldResult Scaffold(
         string directoryPath,
         string projectName,
         MethodBase? targetMethod,
-        CapturedError? context
+        CapturedError? context,
+        IReadOnlyDictionary<string, string>? extraFiles = null
     )
     {
         if (!GenText.IsValidFilename(projectName))
@@ -51,7 +53,7 @@ internal static class ProjectScaffolder
             return new ScaffoldResult(false, $"\"{projectName}\" is not a valid project name.");
         }
 
-        var projectDirectory = Path.Combine(directoryPath, projectName);
+        var projectDirectory = ProjectDirectory(directoryPath, projectName);
         if (
             Directory.Exists(projectDirectory)
             && Directory.EnumerateFileSystemEntries(projectDirectory).Any()
@@ -75,16 +77,25 @@ internal static class ProjectScaffolder
             Path.Combine(projectDirectory, "Patches.cs"),
             BuildStarterFile(targetMethod, context)
         );
+        foreach (var file in extraFiles ?? new Dictionary<string, string>())
+        {
+            File.WriteAllText(Path.Combine(projectDirectory, file.Key), file.Value);
+        }
 
-        var expectedAssemblyPath = Path.Combine(
+        return new ScaffoldResult(
+            true,
+            null,
             projectDirectory,
-            "bin",
-            "Debug",
-            TargetFramework,
-            $"{projectName}.dll"
+            ExpectedAssemblyPath(projectDirectory, projectName)
         );
-        return new ScaffoldResult(true, null, projectDirectory, expectedAssemblyPath);
     }
+
+    internal static string ProjectDirectory(string directoryPath, string projectName) =>
+        Path.Combine(directoryPath, projectName);
+
+    // Where `dotnet build` writes the project's assembly with its default (Debug) configuration.
+    internal static string ExpectedAssemblyPath(string projectDirectory, string projectName) =>
+        Path.Combine(projectDirectory, "bin", "Debug", TargetFramework, $"{projectName}.dll");
 
     // A sanitized "<TargetType>_<TargetMethod>_<ErrorType>" when scaffolding from a captured
     // frame, so several scaffolded projects can be told apart at a glance; just the generic default

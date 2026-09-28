@@ -45,6 +45,7 @@ function flushMicrotasks(): Promise<void> {
 function detail(overrides: Partial<ErrorDetailModel> = {}): ErrorDetailModel {
     return {
         dedupeKey: 'key',
+        code: 'CODE01',
         errorTypeName: 'System.Exception',
         message: 'boom',
         rawStackTrace: 'at Foo.Bar()',
@@ -356,5 +357,18 @@ describe('ErrorDetail decompile all', () => {
         await flushMicrotasks();
 
         expect(wrapper.find('button.decompile-all').exists()).toBe(false);
+    });
+});
+
+describe('ErrorDetail code', () => {
+    it("shows the error's code", async () => {
+        vi.mocked(fetchErrorDetail).mockResolvedValueOnce(detail());
+
+        const wrapper = mount(ErrorDetail, {
+            props: { dedupeKey: 'key' },
+        });
+        await flushMicrotasks();
+
+        expect(wrapper.text()).toContain('Common.EntryCode(CODE01)');
     });
 });

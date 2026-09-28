@@ -6,6 +6,7 @@ namespace DebugAssistance.Web.Dtos;
 internal sealed record ErrorListEntryDto
 {
     public required string DedupeKey { get; init; }
+    public required string Code { get; init; }
     public required string ErrorTypeName { get; init; }
     public required string Message { get; init; }
     public required int OccurrenceCount { get; init; }
@@ -69,6 +70,7 @@ internal sealed record FrameDto
 internal sealed record ErrorDetailDto
 {
     public required string DedupeKey { get; init; }
+    public required string Code { get; init; }
     public required string ErrorTypeName { get; init; }
     public required string Message { get; init; }
     public required string RawStackTrace { get; init; }

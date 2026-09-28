@@ -1,5 +1,6 @@
 export interface ErrorListEntry {
     dedupeKey: string;
+    code: string;
     errorTypeName: string;
     message: string;
     occurrenceCount: number;
@@ -43,6 +44,7 @@ export interface ErrorCause {
 
 export interface ErrorDetail {
     dedupeKey: string;
+    code: string;
     errorTypeName: string;
     message: string;
     rawStackTrace: string;
@@ -260,6 +262,8 @@ export interface ScaffoldResult {
     error?: string;
     projectDirectory?: string;
     expectedAssemblyPath?: string;
+    // File names of the AI agent files (CLAUDE.md, DEBUG-TASK.md) written into the project.
+    agentFiles: string[];
 }
 
 export interface SuggestedProjectName {
@@ -273,6 +277,7 @@ export interface ModSettings {
 
 export interface ProbeListEntry {
     dedupeKey: string;
+    code: string;
     targetDeclaringTypeName: string;
     targetMethodName: string;
     targetDisplayName: string;
@@ -284,6 +289,7 @@ export interface ProbeListEntry {
 
 export interface ProbeDetail {
     dedupeKey: string;
+    code: string;
     targetDeclaringTypeName: string;
     targetMethodName: string;
     targetDisplayName: string;

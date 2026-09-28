@@ -28,6 +28,7 @@ internal static class ErrorsEndpoints
         new()
         {
             DedupeKey = error.DedupeKey,
+            Code = error.Code,
             ErrorTypeName = error.ErrorTypeName,
             Message = error.Message,
             OccurrenceCount = error.OccurrenceCount,
@@ -47,23 +48,25 @@ internal static class ErrorsEndpoints
             return ctx.Response.WriteJsonError(404, "Error not found");
         }
 
-        ctx.Response.WriteJson(
-            new ErrorDetailDto
-            {
-                DedupeKey = error.DedupeKey,
-                ErrorTypeName = error.ErrorTypeName,
-                Message = error.Message,
-                RawStackTrace = error.RawStackTrace,
-                OccurrenceCount = error.OccurrenceCount,
-                FirstSeen = error.FirstSeen.ToIsoString(),
-                LastSeen = error.LastSeen.ToIsoString(),
-                HarmonyRefHash = error.HarmonyRefHash,
-                Frames = [.. error.Frames.Select(ToFrameJson)],
-                InnerCauses = [.. error.InnerCauses.Select(ToCauseJson)],
-            }
-        );
+        ctx.Response.WriteJson(ToDetailJson(error));
         return true;
     }
+
+    internal static ErrorDetailDto ToDetailJson(CapturedError error) =>
+        new()
+        {
+            DedupeKey = error.DedupeKey,
+            Code = error.Code,
+            ErrorTypeName = error.ErrorTypeName,
+            Message = error.Message,
+            RawStackTrace = error.RawStackTrace,
+            OccurrenceCount = error.OccurrenceCount,
+            FirstSeen = error.FirstSeen.ToIsoString(),
+            LastSeen = error.LastSeen.ToIsoString(),
+            HarmonyRefHash = error.HarmonyRefHash,
+            Frames = [.. error.Frames.Select(ToFrameJson)],
+            InnerCauses = [.. error.InnerCauses.Select(ToCauseJson)],
+        };
 
     internal static bool ServeDeleteError(HttpListenerContext ctx, string dedupeKey)
     {

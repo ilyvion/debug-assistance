@@ -176,24 +176,30 @@ internal static class HotPatchEndpoints
     // reload, which the hot-patch panel polls this for.
     internal static bool ServeLoadedAssemblies(HttpListenerContext ctx)
     {
-        var watcher = DebugAssistanceMod.AssemblyWatcher;
-        var entries = DebugAssistanceMod
-            .LiveAssemblyLoader.GetAllLoaded()
-            .Select(entry => new LoadedAssemblyDto
-            {
-                Path = entry.Path,
-                AssemblyName =
-                    entry.Loaded.Assembly.GetName().Name ?? entry.Loaded.Assembly.FullName,
-                Generation = entry.Loaded.Generation,
-                Watching = watcher.IsWatching(entry.Path),
-                LastAutoReload = watcher.LastResult(entry.Path) is { } result
-                    ? ToDto(result)
-                    : null,
-            })
-            .OrderBy(entry => entry.AssemblyName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        ctx.Response.WriteJson(new LoadedAssemblyListDto { Assemblies = entries });
+        ctx.Response.WriteJson(new LoadedAssemblyListDto { Assemblies = LoadedAssemblies() });
         return true;
+    }
+
+    internal static List<LoadedAssemblyDto> LoadedAssemblies()
+    {
+        var watcher = DebugAssistanceMod.AssemblyWatcher;
+        return
+        [
+            .. DebugAssistanceMod
+                .LiveAssemblyLoader.GetAllLoaded()
+                .Select(entry => new LoadedAssemblyDto
+                {
+                    Path = entry.Path,
+                    AssemblyName =
+                        entry.Loaded.Assembly.GetName().Name ?? entry.Loaded.Assembly.FullName,
+                    Generation = entry.Loaded.Generation,
+                    Watching = watcher.IsWatching(entry.Path),
+                    LastAutoReload = watcher.LastResult(entry.Path) is { } result
+                        ? ToDto(result)
+                        : null,
+                })
+                .OrderBy(entry => entry.AssemblyName, StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     // POST /api/hotpatch/watch: turns AssemblyWatcher on or off for an already loaded path.
@@ -205,20 +211,9 @@ internal static class HotPatchEndpoints
             return ctx.Response.WriteJsonError(400, "path is required");
         }
 
-        if (body.Watching)
+        if (SetWatch(path, body.Watching) is { } error)
         {
-            if (DebugAssistanceMod.LiveAssemblyLoader.GetLoaded(path) is null)
-            {
-                return ctx.Response.WriteJsonError(
-                    400,
-                    "path is not currently loaded — load it first"
-                );
-            }
-            DebugAssistanceMod.AssemblyWatcher.Watch(path);
-        }
-        else
-        {
-            DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
+            return ctx.Response.WriteJsonError(400, error);
         }
 
         ctx.Response.WriteJson(
@@ -229,6 +224,24 @@ internal static class HotPatchEndpoints
             }
         );
         return true;
+    }
+
+    // Shared by ServeSetWatch and the MCP watch tool. Returns why watching couldn't be turned on,
+    // or null on success.
+    internal static string? SetWatch(string path, bool watching)
+    {
+        if (!watching)
+        {
+            DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
+            return null;
+        }
+
+        if (DebugAssistanceMod.LiveAssemblyLoader.GetLoaded(path) is null)
+        {
+            return "path is not currently loaded — load it first";
+        }
+        DebugAssistanceMod.AssemblyWatcher.Watch(path);
+        return null;
     }
 
     internal static bool ServeMethodList(HttpListenerContext ctx)
@@ -388,7 +401,7 @@ internal static class HotPatchEndpoints
     // PatchType. This only matters for the patch-method picker (browsing the player's own
     // assembly for candidates); the target-method picker never sets compatibleWith at all, so a
     // constructor being a valid patch *target* is unaffected.
-    private static bool IsCompatible(
+    internal static bool IsCompatible(
         BrowsedMethod method,
         (MethodBase Target, OnTheFlyPatchType PatchType) compatibleWith
     ) =>
@@ -559,14 +572,38 @@ internal static class HotPatchEndpoints
             return ctx.Response.WriteJsonError(400, "Request body is required");
         }
 
+        var outcome = ApplyPatch(body);
+        if (outcome.RequestError is { } requestError)
+        {
+            return ctx.Response.WriteJsonError(outcome.StatusCode, requestError);
+        }
+
+        ctx.Response.WriteJson(outcome.Result);
+        return true;
+    }
+
+    // RequestError (with StatusCode) is set when the request itself couldn't be resolved into a
+    // patch to apply; otherwise Result says whether Harmony accepted it.
+    internal sealed record ApplyPatchOutcome(
+        int StatusCode,
+        string? RequestError,
+        ApplyPatchResultDto? Result
+    );
+
+    private static ApplyPatchOutcome RequestFailure(int statusCode, string error) =>
+        new(statusCode, error, null);
+
+    // Shared by ServeApplyPatch and the MCP apply tools.
+    internal static ApplyPatchOutcome ApplyPatch(ApplyPatchRequestDto body)
+    {
         if (body.Target is null || body.PatchMethod is null)
         {
-            return ctx.Response.WriteJsonError(400, "target and patchMethod are required");
+            return RequestFailure(400, "target and patchMethod are required");
         }
 
         if (!TryParsePatchType(body.PatchType, out var patchType))
         {
-            return ctx.Response.WriteJsonError(
+            return RequestFailure(
                 400,
                 "patchType must be one of Prefix, Postfix, Transpiler, Finalizer, Replace"
             );
@@ -578,7 +615,7 @@ internal static class HotPatchEndpoints
         );
         if (target is null)
         {
-            return ctx.Response.WriteJsonError(404, "Target method could not be resolved");
+            return RequestFailure(404, "Target method could not be resolved");
         }
 
         string sourceAssemblyPath;
@@ -592,7 +629,7 @@ internal static class HotPatchEndpoints
             );
             if (loadedPatchAssembly is not { } loaded)
             {
-                return ctx.Response.WriteJsonError(
+                return RequestFailure(
                     400,
                     "sourceAssemblyPath is not currently loaded — load it first"
                 );
@@ -602,7 +639,7 @@ internal static class HotPatchEndpoints
                 is not MethodInfo resolvedPatchMethod
             )
             {
-                return ctx.Response.WriteJsonError(404, "Patch method could not be resolved");
+                return RequestFailure(404, "Patch method could not be resolved");
             }
 
             sourceAssemblyPath = requestedSourceAssemblyPath;
@@ -623,7 +660,7 @@ internal static class HotPatchEndpoints
                 is not MethodInfo resolvedPatchMethod
             )
             {
-                return ctx.Response.WriteJsonError(404, "Patch method could not be resolved");
+                return RequestFailure(404, "Patch method could not be resolved");
             }
 
             sourceAssemblyPath = patchMethodAssembly!.Location;
@@ -648,7 +685,9 @@ internal static class HotPatchEndpoints
             );
         }
 
-        ctx.Response.WriteJson(
+        return new ApplyPatchOutcome(
+            200,
+            null,
             new ApplyPatchResultDto
             {
                 Success = patch is not null,
@@ -656,7 +695,6 @@ internal static class HotPatchEndpoints
                 Patch = patch is null ? null : ToDto(patch),
             }
         );
-        return true;
     }
 
     // GET /api/hotpatch/convenience-patches: every [ConveniencePatch]-attributed method
@@ -728,6 +766,19 @@ internal static class HotPatchEndpoints
             _ = ids.Add(id);
         }
 
+        var removed = RemovePatches(ids);
+        ctx.Response.WriteJson(
+            new RemoveManyPatchesResultDto
+            {
+                RemovedIds = [.. removed.Select(patch => patch.Id.ToString())],
+            }
+        );
+        return true;
+    }
+
+    // Shared by ServeRemoveManyPatches and the MCP remove tool.
+    internal static IReadOnlyList<OnTheFlyPatch> RemovePatches(HashSet<Guid> ids)
+    {
         var removed = DebugAssistanceMod.HotPatchManager.RemoveMany(ids);
         foreach (
             var patch in removed.Where(patch => patch.Origin == OnTheFlyPatchOrigin.Discovered)
@@ -738,13 +789,7 @@ internal static class HotPatchEndpoints
                 PatchIdentity.Of(patch)
             );
         }
-        ctx.Response.WriteJson(
-            new RemoveManyPatchesResultDto
-            {
-                RemovedIds = [.. removed.Select(patch => patch.Id.ToString())],
-            }
-        );
-        return true;
+        return removed;
     }
 
     // POST /api/hotpatch/discovered-exclusions: the discovered patches the player left unchecked in
@@ -795,75 +840,6 @@ internal static class HotPatchEndpoints
 
         ctx.Response.WriteJson(
             new ExcludeDiscoveredPatchesResultDto { ExcludedCount = excludedCount }
-        );
-        return true;
-    }
-
-    // POST /api/hotpatch/scaffold: reaches ProjectScaffolder from either hot-patch entry point --
-    // Target is whichever method the panel's own target-method picker currently holds (pre-filled
-    // from a frame, hand-picked, or left unset), never a separate selection of its own.
-    internal static bool ServeScaffold(HttpListenerContext ctx)
-    {
-        var body = ctx.Request.ReadJson<ScaffoldRequestDto>();
-        if (
-            body is null
-            || string.IsNullOrWhiteSpace(body.DirectoryPath)
-            || string.IsNullOrWhiteSpace(body.ProjectName)
-        )
-        {
-            return ctx.Response.WriteJsonError(400, "directoryPath and projectName are required");
-        }
-
-        var target = body.Target is { } targetRef
-            ? ResolveMethod(
-                ResolveAssemblyByFullName(targetRef.AssemblyFullName),
-                targetRef.MetadataToken
-            )
-            : null;
-
-        var result = ProjectScaffolder.Scaffold(
-            body.DirectoryPath,
-            body.ProjectName,
-            target,
-            context: null
-        );
-        ctx.Response.WriteJson(
-            new ScaffoldResultDto
-            {
-                Success = result.Success,
-                Error = result.Error,
-                ProjectDirectory = result.ProjectDirectory,
-                ExpectedAssemblyPath = result.ExpectedAssemblyPath,
-            }
-        );
-        return true;
-    }
-
-    // GET /api/hotpatch/scaffold/suggested-name: the same ProjectScaffolder.SuggestProjectName used
-    // by Scaffold itself, so the name shown to the player before they generate a project (and its
-    // 40-character truncation) can never drift out of sync with what Scaffold will actually accept.
-    internal static bool ServeSuggestScaffoldName(HttpListenerContext ctx)
-    {
-        var query = ctx.Request.QueryString;
-        var assemblyFullName = query["assemblyFullName"];
-        var metadataTokenText = query["metadataToken"];
-
-        MethodBase? target = null;
-        if (!string.IsNullOrEmpty(assemblyFullName) && !string.IsNullOrEmpty(metadataTokenText))
-        {
-            if (!int.TryParse(metadataTokenText, out var metadataToken))
-            {
-                return ctx.Response.WriteJsonError(400, "metadataToken must be an integer");
-            }
-
-            target = ResolveMethod(ResolveAssemblyByFullName(assemblyFullName), metadataToken);
-        }
-
-        ctx.Response.WriteJson(
-            new SuggestedProjectNameDto
-            {
-                ProjectName = ProjectScaffolder.SuggestProjectName(target, context: null),
-            }
         );
         return true;
     }

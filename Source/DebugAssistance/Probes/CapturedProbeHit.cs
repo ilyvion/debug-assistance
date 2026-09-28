@@ -15,6 +15,9 @@ internal sealed class CapturedProbeHit : IExposable
     private string _targetDisplayName;
     private string _rawStackTrace;
     private string _dedupeKey;
+
+    // EntryCode; unique within its ProbeHitStore, which reassigns it on a clash.
+    private string _code;
 #pragma warning restore IDE0032
     private List<CapturedStackFrame> _frames = [];
     private int _occurrenceCount;
@@ -28,6 +31,7 @@ internal sealed class CapturedProbeHit : IExposable
     public DateTime LastSeen { get; private set; }
     public int OccurrenceCount => _occurrenceCount;
     public string DedupeKey => _dedupeKey;
+    public string Code => _code;
 
     public CapturedProbeHit(
         string targetDeclaringTypeName,
@@ -47,11 +51,14 @@ internal sealed class CapturedProbeHit : IExposable
         LastSeen = timestamp;
         _occurrenceCount = 1;
         _dedupeKey = ComputeDedupeKey(targetDeclaringTypeName, targetMethodName, rawStackTrace);
+        _code = EntryCode.Generate();
     }
 
 #pragma warning disable CS8618 // Only for scribing
     private CapturedProbeHit() { }
 #pragma warning restore CS8618
+
+    internal void RegenerateCode() => _code = EntryCode.Generate();
 
     internal void RecordOccurrence(DateTime timestamp)
     {
@@ -114,10 +121,12 @@ internal sealed class CapturedProbeHit : IExposable
 
         Scribe_Values.Look(ref _occurrenceCount, "occurrenceCount");
         Scribe_Values.Look(ref _dedupeKey!, "dedupeKey");
+        Scribe_Values.Look(ref _code!, "code");
 
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {
             _frames ??= [];
+            _code ??= EntryCode.Generate();
         }
     }
 }

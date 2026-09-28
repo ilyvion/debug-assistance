@@ -9,6 +9,7 @@ internal class Settings : ModSettings
     public int Port = DefaultPort;
     public bool AiPromptGeneratorEnabled;
     public bool AllowExternalConnections;
+    public bool McpServerEnabled;
     public int MaxCapturedEntries = Constants.DefaultMaxCapturedEntries;
     public bool ErrorCaptureEnabled = true;
     public bool IgnoreUnityOnlyErrors = true;
@@ -34,6 +35,7 @@ internal class Settings : ModSettings
         Scribe_Values.Look(ref Port, "port", DefaultPort);
         Scribe_Values.Look(ref AiPromptGeneratorEnabled, "aiPromptGeneratorEnabled", false);
         Scribe_Values.Look(ref AllowExternalConnections, "allowExternalConnections", false);
+        Scribe_Values.Look(ref McpServerEnabled, "mcpServerEnabled", false);
         Scribe_Values.Look(
             ref MaxCapturedEntries,
             "maxCapturedEntries",
@@ -125,6 +127,14 @@ internal class Settings : ModSettings
                 );
             }
         }
+
+        listing.Gap();
+
+        listing.CheckboxLabeled(
+            "DebugAssistance.Settings.McpServerEnabled".Translate(),
+            ref settings.McpServerEnabled,
+            "DebugAssistance.Settings.McpServerEnabledTooltip".Translate(settings.Port)
+        );
 
         listing.Gap();
 

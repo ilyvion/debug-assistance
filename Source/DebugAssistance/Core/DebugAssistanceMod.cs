@@ -36,6 +36,8 @@ internal partial class DebugAssistanceMod
 
     internal static DebugAssistanceWebServer WebServer { get; private set; } = null!;
 
+    internal static RecentLogBuffer RecentLog { get; } = new();
+
     private static readonly RawCaptureRingBuffer RawCaptureRingBuffer = new();
 
     internal const string MonospaceFontKey = "monospace_14";
@@ -45,7 +47,7 @@ internal partial class DebugAssistanceMod
         new Harmony(PackageId).PatchAll(Assembly.GetExecutingAssembly());
         StackTraceCapturePatch.Initialize(RawCaptureRingBuffer);
         LogCaptureHook.Initialize(CaptureStore, RawCaptureRingBuffer);
-        LogMessageEnqueueCapturePatch.Initialize(CaptureStore, RawCaptureRingBuffer);
+        LogMessageEnqueueCapturePatch.Initialize(CaptureStore, RawCaptureRingBuffer, RecentLog);
         ConveniencePatchRegistry.Rescan();
 
         WebServer = new DebugAssistanceWebServer(Content);

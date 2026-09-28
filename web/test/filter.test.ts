@@ -6,6 +6,7 @@ import type { ErrorListEntry } from '../src/types';
 function makeEntry(overrides: Partial<ErrorListEntry> = {}): ErrorListEntry {
     return {
         dedupeKey: 'key',
+        code: 'CODE01',
         errorTypeName: 'System.Exception',
         message: 'message',
         occurrenceCount: 1,
@@ -31,6 +32,12 @@ describe('matchesFilter', () => {
         });
 
         expect(matchesFilter(entry, 'invalidoperation')).toBe(true);
+    });
+
+    it('finds a match in the code, ignoring case', () => {
+        const entry = makeEntry({ code: 'K7Q2XM' });
+
+        expect(matchesFilter(entry, 'k7q2xm')).toBe(true);
     });
 
     it('finds a match in the message', () => {

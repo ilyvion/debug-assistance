@@ -125,6 +125,7 @@ async function scaffoldSuccessfully(
         success: true,
         projectDirectory,
         expectedAssemblyPath,
+        agentFiles: [],
     });
     await wrapper
         .find('.scaffold-section .path-input')
@@ -1178,6 +1179,7 @@ describe('HotPatchView', () => {
         const wrapper = await mountPanel();
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: true,
+            agentFiles: [],
         });
 
         await wrapper
@@ -1190,6 +1192,7 @@ describe('HotPatchView', () => {
         expect(scaffoldHotPatchProject).toHaveBeenCalledWith(
             '/dev/patches/MyPatch',
             'DebugAssistancePatch',
+            null,
             null,
         );
         expect(
@@ -1211,6 +1214,7 @@ describe('HotPatchView', () => {
         const wrapper = await mountPanel(target);
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: true,
+            agentFiles: [],
         });
 
         expect(fetchSuggestedScaffoldProjectName).toHaveBeenCalledWith({
@@ -1237,6 +1241,7 @@ describe('HotPatchView', () => {
                 assemblyFullName: target.assemblyFullName,
                 metadataToken: target.metadataToken,
             },
+            null,
         );
     });
 
@@ -1245,6 +1250,7 @@ describe('HotPatchView', () => {
         vi.mocked(scaffoldHotPatchProject).mockResolvedValueOnce({
             success: false,
             error: 'Destination directory already exists and is not empty.',
+            agentFiles: [],
         });
 
         await wrapper

@@ -725,4 +725,39 @@ internal static class ProjectScaffolderTests
 
         Assert.That(name).Is.EqualTo("DebugAssistancePatch_Short_Go_Foo");
     }
+
+    [Test]
+    public static void ScaffoldWritesTheExtraFilesIntoTheProjectDirectory()
+    {
+        var dir = UniqueFixtureDirectory();
+
+        var result = ProjectScaffolder.Scaffold(
+            dir,
+            "MyPatch",
+            null,
+            null,
+            new Dictionary<string, string> { ["CLAUDE.md"] = "# Instructions" }
+        );
+
+        Assert.That(result.Success).Is.True();
+        Assert
+            .That(File.ReadAllText(Path.Combine(dir, "MyPatch", "CLAUDE.md")))
+            .Is.EqualTo("# Instructions");
+    }
+
+    [Test]
+    public static void ScaffoldWritesNoExtraFilesWhenItRefuses()
+    {
+        var dir = UniqueFixtureDirectory();
+
+        _ = ProjectScaffolder.Scaffold(
+            dir,
+            "Invalid/Name*",
+            null,
+            null,
+            new Dictionary<string, string> { ["CLAUDE.md"] = "# Instructions" }
+        );
+
+        Assert.That(Directory.Exists(dir)).Is.False();
+    }
 }

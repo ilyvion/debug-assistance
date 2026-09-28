@@ -7,10 +7,10 @@ namespace DebugAssistance.Web;
 // real HTTP request (mirrors ErrorListFilter's own reason for existing as a separate class).
 internal static class ErrorRouteResolver
 {
-    internal static CapturedError? FindError(
-        IReadOnlyList<CapturedError> entries,
-        string dedupeKey
-    ) => entries.FirstOrDefault(e => e.DedupeKey == dedupeKey);
+    // `id` is either the entry's DedupeKey or its (case-insensitive) Code.
+    internal static CapturedError? FindError(IReadOnlyList<CapturedError> entries, string id) =>
+        entries.FirstOrDefault(e => e.DedupeKey == id)
+        ?? entries.FirstOrDefault(e => EntryCode.Matches(e.Code, id));
 
     internal static bool ResolveFrame(
         IReadOnlyList<CapturedError> entries,

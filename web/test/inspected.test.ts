@@ -11,6 +11,7 @@ import type { ErrorListEntry } from '../src/types';
 function makeEntry(overrides: Partial<ErrorListEntry> = {}): ErrorListEntry {
     return {
         dedupeKey: 'key',
+        code: 'CODE01',
         errorTypeName: 'System.Exception',
         message: 'message',
         occurrenceCount: 1,

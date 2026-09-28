@@ -79,22 +79,24 @@ internal static class ProbesEndpoints
             return ctx.Response.WriteJsonError(404, "Probe hit not found");
         }
 
-        ctx.Response.WriteJson(
-            new ProbeDetailDto
-            {
-                DedupeKey = hit.DedupeKey,
-                TargetDeclaringTypeName = hit.TargetDeclaringTypeName,
-                TargetMethodName = hit.TargetMethodName,
-                TargetDisplayName = hit.TargetDisplayName,
-                RawStackTrace = hit.RawStackTrace,
-                OccurrenceCount = hit.OccurrenceCount,
-                FirstSeen = hit.FirstSeen.ToIsoString(),
-                LastSeen = hit.LastSeen.ToIsoString(),
-                Frames = [.. hit.Frames.Select(ErrorsEndpoints.ToFrameJson)],
-            }
-        );
+        ctx.Response.WriteJson(ToDetailJson(hit));
         return true;
     }
+
+    internal static ProbeDetailDto ToDetailJson(CapturedProbeHit hit) =>
+        new()
+        {
+            DedupeKey = hit.DedupeKey,
+            Code = hit.Code,
+            TargetDeclaringTypeName = hit.TargetDeclaringTypeName,
+            TargetMethodName = hit.TargetMethodName,
+            TargetDisplayName = hit.TargetDisplayName,
+            RawStackTrace = hit.RawStackTrace,
+            OccurrenceCount = hit.OccurrenceCount,
+            FirstSeen = hit.FirstSeen.ToIsoString(),
+            LastSeen = hit.LastSeen.ToIsoString(),
+            Frames = [.. hit.Frames.Select(ErrorsEndpoints.ToFrameJson)],
+        };
 
     internal static bool ServeDeleteProbeHit(HttpListenerContext ctx, string dedupeKey)
     {
@@ -125,10 +127,11 @@ internal static class ProbesEndpoints
         return true;
     }
 
-    private static ProbeListEntryDto ToListEntryJson(CapturedProbeHit hit) =>
+    internal static ProbeListEntryDto ToListEntryJson(CapturedProbeHit hit) =>
         new()
         {
             DedupeKey = hit.DedupeKey,
+            Code = hit.Code,
             TargetDeclaringTypeName = hit.TargetDeclaringTypeName,
             TargetMethodName = hit.TargetMethodName,
             TargetDisplayName = hit.TargetDisplayName,
@@ -138,7 +141,7 @@ internal static class ProbesEndpoints
             TopFrameModName = hit.Frames.Count > 0 ? hit.Frames[0].ResolvedModName : null,
         };
 
-    private static ActiveProbeDto ToDto(ProbeDefinition probe) =>
+    internal static ActiveProbeDto ToDto(ProbeDefinition probe) =>
         new()
         {
             Id = probe.Id,
