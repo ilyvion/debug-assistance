@@ -1,12 +1,12 @@
 using DebugAssistance.Capture;
 using DebugAssistance.Probes;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class ProbeRouteResolverTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ProbeRouteResolverTests
 {
     private static CapturedProbeHit MakeHit(
         string dedupeKeySeed = "a",
@@ -29,7 +29,7 @@ internal static class ProbeRouteResolverTests
     {
         var result = ProbeRouteResolver.FindHit([MakeHit()], "no-such-key");
 
-        Assert.That(result is null).Is.True();
+        Expect.IsTrue(result is null);
     }
 
     [Test]
@@ -39,7 +39,7 @@ internal static class ProbeRouteResolverTests
 
         var result = ProbeRouteResolver.FindHit([hit], hit.DedupeKey);
 
-        Assert.That(ReferenceEquals(result, hit)).Is.True();
+        Expect.IsTrue(ReferenceEquals(result, hit));
     }
 
     [Test]
@@ -54,10 +54,10 @@ internal static class ProbeRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(hit is null).Is.True();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Probe hit not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(hit is null);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Probe hit not found", error);
     }
 
     [Test]
@@ -74,9 +74,9 @@ internal static class ProbeRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Frame not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Frame not found", error);
     }
 
     [Test]
@@ -95,10 +95,10 @@ internal static class ProbeRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.True();
-        Assert.That(error is null).Is.True();
-        Assert.That(ReferenceEquals(hit, capturedHit)).Is.True();
-        Assert.That(ReferenceEquals(frame, second)).Is.True();
+        Expect.IsTrue(success);
+        Expect.IsTrue(error is null);
+        Expect.IsTrue(ReferenceEquals(hit, capturedHit));
+        Expect.IsTrue(ReferenceEquals(frame, second));
     }
 
     [Test]
@@ -111,6 +111,6 @@ internal static class ProbeRouteResolverTests
             string.Concat(hit.Code.Select(char.ToLowerInvariant))
         );
 
-        Assert.That(ReferenceEquals(result, hit)).Is.True();
+        Expect.IsTrue(ReferenceEquals(result, hit));
     }
 }

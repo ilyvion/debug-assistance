@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class FrameModResolverTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class FrameModResolverTests
 {
     [Test]
     public static void ResolveLiveFrameFallsBackToAssemblyResolutionForAnUnpatchedMethod()
@@ -25,8 +25,8 @@ internal static class FrameModResolverTests
 
         // A method Harmony has never patched must resolve the same way through both paths —
         // in particular, never the empty string GetPatchInfo(unpatched-method)?.Owners produces.
-        Assert.That(string.IsNullOrEmpty(liveFrame.ResolvedModName)).Is.False();
-        Assert.That(liveFrame.ResolvedModName).Is.EqualTo(parsedFrame.ResolvedModName!);
+        Expect.IsFalse(string.IsNullOrEmpty(liveFrame.ResolvedModName));
+        Expect.AreEqual(parsedFrame.ResolvedModName!, liveFrame.ResolvedModName);
     }
 
     // NoInlining: a trivial one-liner like this is a prime JIT-inlining candidate, and an inlined
@@ -100,26 +100,20 @@ internal static class FrameModResolverTests
             );
             FrameModResolver.ResolveLiveFrame(frame, patchedFrame);
 
-            Assert.That(frame.DeclaringTypeName).Is.EqualTo(typeof(FrameModResolverTests).FullName);
-            Assert.That(frame.MethodName).Is.EqualTo(nameof(MethodToPatch));
+            Expect.AreEqual(typeof(FrameModResolverTests).FullName, frame.DeclaringTypeName);
+            Expect.AreEqual(nameof(MethodToPatch), frame.MethodName);
             // Resolving to the original method's identity must not discard the captured offset,
             // even though it was measured against the trampoline's own IL layout and may
             // therefore highlight the wrong line — a plausibly-wrong highlight beats none.
-            Assert.That(frame.IlOffset).Is.EqualTo(patchedFrame.GetILOffset());
+            Expect.AreEqual(patchedFrame.GetILOffset(), frame.IlOffset);
             // Attribution belongs to the original method's own assembly, never to whichever
             // mod(s) patched it — that's what the Patches entries below are for instead.
-            Assert
-                .That(frame.ResolvedModName != "test.debugassistance.framemodresolvertests")
-                .Is.True();
-            Assert.That(frame.Patches.Any(p => p.PatchKind == "prefix")).Is.True();
-            Assert.That(frame.Patches.Any(p => p.PatchKind == "postfix")).Is.True();
-            Assert
-                .That(
-                    frame.Patches.All(p =>
-                        p.OwnerModId == "test.debugassistance.framemodresolvertests"
-                    )
-                )
-                .Is.True();
+            Expect.IsTrue(frame.ResolvedModName != "test.debugassistance.framemodresolvertests");
+            Expect.IsTrue(frame.Patches.Any(p => p.PatchKind == "prefix"));
+            Expect.IsTrue(frame.Patches.Any(p => p.PatchKind == "postfix"));
+            Expect.IsTrue(
+                frame.Patches.All(p => p.OwnerModId == "test.debugassistance.framemodresolvertests")
+            );
         }
         finally
         {
@@ -140,8 +134,8 @@ internal static class FrameModResolverTests
 
         var map = FrameModResolver.BuildAssemblyToModNameMap(mods);
 
-        Assert.That(map[modAssembly]).Is.EqualTo("Debug Assistance");
-        Assert.That(map[otherAssembly]).Is.EqualTo("mscorlib");
+        Expect.AreEqual("Debug Assistance", map[modAssembly]);
+        Expect.AreEqual("mscorlib", map[otherAssembly]);
     }
 
     [Test]
@@ -156,7 +150,7 @@ internal static class FrameModResolverTests
 
         var map = FrameModResolver.BuildAssemblyToModNameMap(mods);
 
-        Assert.That(map[assembly]).Is.EqualTo("First");
+        Expect.AreEqual("First", map[assembly]);
     }
 
     [Test]
@@ -164,7 +158,7 @@ internal static class FrameModResolverTests
     {
         var map = FrameModResolver.BuildAssemblyToModNameMap([]);
 
-        Assert.ThatCollection(map).Is.Empty();
+        Expect.IsEmpty(map);
     }
 
     [Test]
@@ -172,7 +166,7 @@ internal static class FrameModResolverTests
     {
         var name = FrameModResolver.ClassifyFrameworkAssembly(typeof(Game).Assembly);
 
-        Assert.That(name).Is.EqualTo("RimWorld");
+        Expect.AreEqual("RimWorld", name);
     }
 
     [Test]
@@ -180,7 +174,7 @@ internal static class FrameModResolverTests
     {
         var name = FrameModResolver.ClassifyFrameworkAssembly(typeof(Rect).Assembly);
 
-        Assert.That(name).Is.EqualTo("Unity");
+        Expect.AreEqual("Unity", name);
     }
 
     [Test]
@@ -188,7 +182,7 @@ internal static class FrameModResolverTests
     {
         var name = FrameModResolver.ClassifyFrameworkAssembly(typeof(object).Assembly);
 
-        Assert.That(name).Is.EqualTo(".NET Runtime");
+        Expect.AreEqual(".NET Runtime", name);
     }
 
     [Test]
@@ -198,7 +192,7 @@ internal static class FrameModResolverTests
             typeof(FrameModResolverTests).Assembly
         );
 
-        Assert.That(name is null).Is.True();
+        Expect.IsTrue(name is null);
     }
 
     [Test]
@@ -206,7 +200,7 @@ internal static class FrameModResolverTests
     {
         var type = FrameModResolver.FindTypeByName(typeof(CaptureStore).FullName);
 
-        Assert.That(ReferenceEquals(type, typeof(CaptureStore))).Is.True();
+        Expect.IsTrue(ReferenceEquals(type, typeof(CaptureStore)));
     }
 
     [Test]
@@ -214,14 +208,14 @@ internal static class FrameModResolverTests
     {
         var type = FrameModResolver.FindTypeByName("DebugAssistance.Capture.ThisTypeDoesNotExist");
 
-        Assert.That(type is null).Is.True();
+        Expect.IsTrue(type is null);
     }
 
     [Test]
     public static void FindTypeByNameReturnsNullForNullOrEmptyInput()
     {
-        Assert.That(FrameModResolver.FindTypeByName(null) is null).Is.True();
-        Assert.That(FrameModResolver.FindTypeByName("") is null).Is.True();
+        Expect.IsTrue(FrameModResolver.FindTypeByName(null) is null);
+        Expect.IsTrue(FrameModResolver.FindTypeByName("") is null);
     }
 
     [Test]
@@ -237,8 +231,8 @@ internal static class FrameModResolverTests
 
         FrameModResolver.ResolveParsedFrame(frame);
 
-        Assert.That(frame.ResolvedAssemblyShortName).Is.EqualTo("DebugAssistance");
-        Assert.That(frame.ResolvedModName != FrameModResolver.UnresolvableLabel).Is.True();
+        Expect.AreEqual("DebugAssistance", frame.ResolvedAssemblyShortName);
+        Expect.IsTrue(frame.ResolvedModName != FrameModResolver.UnresolvableLabel);
     }
 
     [Test]
@@ -254,6 +248,6 @@ internal static class FrameModResolverTests
 
         FrameModResolver.ResolveParsedFrame(frame);
 
-        Assert.That(frame.ResolvedModName).Is.EqualTo(FrameModResolver.UnresolvableLabel);
+        Expect.AreEqual(FrameModResolver.UnresolvableLabel, frame.ResolvedModName);
     }
 }

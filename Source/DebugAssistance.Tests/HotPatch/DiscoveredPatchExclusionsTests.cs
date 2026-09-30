@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class DiscoveredPatchExclusionsTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class DiscoveredPatchExclusionsTests
 {
     private static readonly PatchIdentity Identity = new(
         "Target::Method()",
@@ -14,7 +14,7 @@ internal static class DiscoveredPatchExclusionsTests
 
     [Test]
     public static void NothingIsExcludedByDefault() =>
-        Assert.That(new DiscoveredPatchExclusions().IsExcluded("a.dll", Identity)).Is.False();
+        Expect.IsFalse(new DiscoveredPatchExclusions().IsExcluded("a.dll", Identity));
 
     [Test]
     public static void ExcludeAppliesOnlyToTheGivenPath()
@@ -23,8 +23,8 @@ internal static class DiscoveredPatchExclusionsTests
 
         exclusions.Exclude("a.dll", Identity);
 
-        Assert.That(exclusions.IsExcluded("a.dll", Identity)).Is.True();
-        Assert.That(exclusions.IsExcluded("b.dll", Identity)).Is.False();
+        Expect.IsTrue(exclusions.IsExcluded("a.dll", Identity));
+        Expect.IsFalse(exclusions.IsExcluded("b.dll", Identity));
     }
 
     [Test]
@@ -35,6 +35,6 @@ internal static class DiscoveredPatchExclusionsTests
 
         exclusions.Include("a.dll", Identity);
 
-        Assert.That(exclusions.IsExcluded("a.dll", Identity)).Is.False();
+        Expect.IsFalse(exclusions.IsExcluded("a.dll", Identity));
     }
 }

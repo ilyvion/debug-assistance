@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class MethodSearchCacheTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class MethodSearchCacheTests
 {
     private static BrowsedMethod DummyMethod() =>
         new(
@@ -13,8 +13,7 @@ internal static class MethodSearchCacheTests
             AccessTools.Method(typeof(MethodSearchCacheTests), nameof(DummyMethod))
         );
 
-    // List<BrowsedMethod> isn't IComparable, so Assert.That's value grammar can't compare it
-    // directly -- these tests instead assert on the reference-equality/null checks themselves.
+    // The cache hands back the very list instance it stored, so these tests compare by reference.
     private static bool IsSameList(List<BrowsedMethod>? actual, List<BrowsedMethod> expected) =>
         ReferenceEquals(actual, expected);
 
@@ -27,7 +26,7 @@ internal static class MethodSearchCacheTests
 
         MethodSearchCache.Set(key, results, ttlSeconds: 60, maxEntries: 20);
 
-        Assert.That(IsSameList(MethodSearchCache.TryGet(key, ttlSeconds: 60), results)).Is.True();
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet(key, ttlSeconds: 60), results));
     }
 
     [Test]
@@ -35,9 +34,9 @@ internal static class MethodSearchCacheTests
     {
         MethodSearchCache.Clear();
 
-        Assert
-            .That(MethodSearchCache.TryGet($"missing_{Guid.NewGuid():N}", ttlSeconds: 60) is null)
-            .Is.True();
+        Expect.IsTrue(
+            MethodSearchCache.TryGet($"missing_{Guid.NewGuid():N}", ttlSeconds: 60) is null
+        );
     }
 
     // Regression coverage for the address-issue request: searching "foo" then "foobar" then back
@@ -53,9 +52,7 @@ internal static class MethodSearchCacheTests
         MethodSearchCache.Set("foo", fooResults, ttlSeconds: 60, maxEntries: 20);
         MethodSearchCache.Set("foobar", foobarResults, ttlSeconds: 60, maxEntries: 20);
 
-        Assert
-            .That(IsSameList(MethodSearchCache.TryGet("foo", ttlSeconds: 60), fooResults))
-            .Is.True();
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("foo", ttlSeconds: 60), fooResults));
     }
 
     // TTL expiry only decides when the background sweep (EvictExpiredEntries) is allowed to
@@ -71,7 +68,7 @@ internal static class MethodSearchCacheTests
 
         Thread.Sleep(TimeSpan.FromSeconds(1.5));
 
-        Assert.That(IsSameList(MethodSearchCache.TryGet("key", ttlSeconds: 60), results)).Is.True();
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("key", ttlSeconds: 60), results));
     }
 
     // TryGet is a "used", not "added", LRU: a hit refreshes ExpiresAt, so an entry that's
@@ -90,7 +87,7 @@ internal static class MethodSearchCacheTests
         Thread.Sleep(TimeSpan.FromSeconds(0.7));
         MethodSearchCache.EvictExpiredEntries();
 
-        Assert.That(IsSameList(MethodSearchCache.TryGet("key", ttlSeconds: 60), results)).Is.True();
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("key", ttlSeconds: 60), results));
     }
 
     // maxEntries limits the cache to the given number of distinct searches, evicting whichever was
@@ -109,8 +106,8 @@ internal static class MethodSearchCacheTests
         Thread.Sleep(TimeSpan.FromSeconds(1.5));
         MethodSearchCache.EvictExpiredEntries();
 
-        Assert.That(MethodSearchCache.Count).Is.EqualTo(0);
-        Assert.That(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null).Is.True();
+        Expect.AreEqual(0, MethodSearchCache.Count);
+        Expect.IsTrue(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null);
     }
 
     [Test]
@@ -125,9 +122,9 @@ internal static class MethodSearchCacheTests
         MethodSearchCache.Set("b", resultsB, ttlSeconds: 60, maxEntries: 2);
         MethodSearchCache.Set("c", resultsC, ttlSeconds: 60, maxEntries: 2);
 
-        Assert.That(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null).Is.True();
-        Assert.That(IsSameList(MethodSearchCache.TryGet("b", ttlSeconds: 60), resultsB)).Is.True();
-        Assert.That(IsSameList(MethodSearchCache.TryGet("c", ttlSeconds: 60), resultsC)).Is.True();
+        Expect.IsTrue(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null);
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("b", ttlSeconds: 60), resultsB));
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("c", ttlSeconds: 60), resultsC));
     }
 
     [Test]
@@ -144,8 +141,8 @@ internal static class MethodSearchCacheTests
         _ = MethodSearchCache.TryGet("a", ttlSeconds: 60);
         MethodSearchCache.Set("c", resultsC, ttlSeconds: 60, maxEntries: 2);
 
-        Assert.That(IsSameList(MethodSearchCache.TryGet("a", ttlSeconds: 60), resultsA)).Is.True();
-        Assert.That(MethodSearchCache.TryGet("b", ttlSeconds: 60) is null).Is.True();
+        Expect.IsTrue(IsSameList(MethodSearchCache.TryGet("a", ttlSeconds: 60), resultsA));
+        Expect.IsTrue(MethodSearchCache.TryGet("b", ttlSeconds: 60) is null);
     }
 
     [Test]
@@ -157,7 +154,7 @@ internal static class MethodSearchCacheTests
 
         MethodSearchCache.Clear();
 
-        Assert.That(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null).Is.True();
-        Assert.That(MethodSearchCache.TryGet("b", ttlSeconds: 60) is null).Is.True();
+        Expect.IsTrue(MethodSearchCache.TryGet("a", ttlSeconds: 60) is null);
+        Expect.IsTrue(MethodSearchCache.TryGet("b", ttlSeconds: 60) is null);
     }
 }

@@ -2,24 +2,23 @@ using System.Text.RegularExpressions;
 using DebugAssistance.Decompilation;
 using DebugAssistance.Mcp;
 using DebugAssistance.PromptGeneration;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Mcp;
 
-[TestSuite]
-internal static class McpToolsTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class McpToolsTests
 {
     [Test]
     public static void ToolNamesAreUnique() =>
-        Assert
-            .That(McpTools.All.Select(tool => tool.Name).Distinct().Count())
-            .Is.EqualTo(McpTools.All.Count);
+        Expect.AreEqual(
+            McpTools.All.Count,
+            McpTools.All.Select(tool => tool.Name).Distinct().Count()
+        );
 
     [Test]
     public static void EveryToolTakesAnObject() =>
-        Assert
-            .That(McpTools.All.All(tool => (string?)tool.InputSchema["type"] == "object"))
-            .Is.True();
+        Expect.IsTrue(McpTools.All.All(tool => (string?)tool.InputSchema["type"] == "object"));
 
     // The generated CLAUDE.md names tools in backticks; a renamed or removed tool must not leave it
     // pointing agents at a tool that doesn't exist.
@@ -41,10 +40,10 @@ internal static class McpToolsTests
             .Select(match => match.Groups[1].Value)
             .ToList();
 
-        Assert.ThatCollection(mentioned).Is.Not.Empty();
+        Expect.IsNotEmpty(mentioned);
         foreach (var name in mentioned)
         {
-            Assert.ThatCollection(toolNames).Does.Contain(name);
+            Expect.IsTrue(toolNames.Contains(name));
         }
     }
 
@@ -56,14 +55,14 @@ internal static class McpToolsTests
         );
 
         var lines = result.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        Assert.That(lines[0]).Is.EqualTo("// Assembly: /mods/Some.dll");
-        Assert.That(lines[2]).Is.EqualTo("{");
-        Assert.That(lines[3]).Is.EqualTo("    Boom();" + McpTools.HighlightMarker);
+        Expect.AreEqual("// Assembly: /mods/Some.dll", lines[0]);
+        Expect.AreEqual("{", lines[2]);
+        Expect.AreEqual("    Boom();" + McpTools.HighlightMarker, lines[3]);
     }
 
     [Test]
     public static void DecompiledThrowsTheDecompilationError() =>
-        Assert
-            .ThatFunc(() => McpTools.Decompiled(DecompiledMethod.Failed("could not decompile")))
-            .Does.Throw();
+        Expect.Throws<Exception>(() =>
+            McpTools.Decompiled(DecompiledMethod.Failed("could not decompile"))
+        );
 }

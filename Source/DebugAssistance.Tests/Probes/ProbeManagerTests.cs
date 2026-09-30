@@ -1,5 +1,5 @@
 using DebugAssistance.Probes;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Probes;
 
@@ -7,8 +7,8 @@ namespace DebugAssistance.Tests.Probes;
 // patching against plain static fixture methods, no live RimWorld/game process needed. Each test
 // uses its own fixture target method (never shared) since ProbeManager's target->probe routing
 // table is process-global.
-[TestSuite]
-internal static class ProbeManagerTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ProbeManagerTests
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void UniqueHitTarget() { }
@@ -25,17 +25,17 @@ internal static class ProbeManagerTests
         var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(UniqueHitTarget));
 
         var (probe, error) = manager.AddProbe(target);
-        Assert.That(error is null).Is.True();
+        Expect.IsTrue(error is null);
 
         UniqueHitTarget();
         UniqueHitTarget();
 
-        Assert.That(probe!.TotalInvocationCount).Is.EqualTo(2L);
-        Assert.That(probe.UniqueHitCount).Is.EqualTo(1);
+        Expect.AreEqual(2L, probe!.TotalInvocationCount);
+        Expect.AreEqual(1, probe.UniqueHitCount);
         var hits = hitStore.Snapshot();
-        Assert.ThatCollection(hits).Has.Count(1);
-        Assert.That(hits[0].OccurrenceCount).Is.EqualTo(2);
-        Assert.That(hits[0].TargetMethodName).Is.EqualTo(nameof(UniqueHitTarget));
+        Expect.AreEqual(1, hits.Count);
+        Expect.AreEqual(2, hits[0].OccurrenceCount);
+        Expect.AreEqual(nameof(UniqueHitTarget), hits[0].TargetMethodName);
 
         _ = manager.RemoveProbe(probe.Id);
     }
@@ -55,17 +55,17 @@ internal static class ProbeManagerTests
         var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(CapTarget));
 
         var (probe, error) = manager.AddProbe(target);
-        Assert.That(error is null).Is.True();
+        Expect.IsTrue(error is null);
 
         CapTarget();
         CapTarget();
-        Assert.That(probe!.IsActive).Is.False();
-        Assert.That(probe.CapReason).Is.EqualTo(ProbeCapReason.InvocationCapReached);
-        Assert.That(probe.TotalInvocationCount).Is.EqualTo(2L);
+        Expect.IsFalse(probe!.IsActive);
+        Expect.AreEqual(ProbeCapReason.InvocationCapReached, probe.CapReason);
+        Expect.AreEqual(2L, probe.TotalInvocationCount);
 
         // Already unpatched, so this call never reaches the shared prefix at all.
         CapTarget();
-        Assert.That(probe.TotalInvocationCount).Is.EqualTo(2L);
+        Expect.AreEqual(2L, probe.TotalInvocationCount);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -83,16 +83,16 @@ internal static class ProbeManagerTests
         var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(RemoveTarget));
 
         var (probe, error) = manager.AddProbe(target);
-        Assert.That(error is null).Is.True();
-        Assert.ThatCollection(manager.ActiveProbes).Has.Count(1);
+        Expect.IsTrue(error is null);
+        Expect.AreEqual(1, manager.ActiveProbes.Count);
 
         var removed = manager.RemoveProbe(probe!.Id);
 
-        Assert.That(removed).Is.True();
-        Assert.ThatCollection(manager.ActiveProbes).Is.Empty();
+        Expect.IsTrue(removed);
+        Expect.IsEmpty(manager.ActiveProbes);
 
         RemoveTarget();
-        Assert.That(probe.TotalInvocationCount).Is.EqualTo(0L);
+        Expect.AreEqual(0L, probe.TotalInvocationCount);
     }
 
     [Test]
@@ -104,7 +104,7 @@ internal static class ProbeManagerTests
             maxInvocations: () => 1000
         );
 
-        Assert.That(manager.RemoveProbe(Guid.NewGuid().ToString())).Is.False();
+        Expect.IsFalse(manager.RemoveProbe(Guid.NewGuid().ToString()));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -123,10 +123,10 @@ internal static class ProbeManagerTests
         var (first, errorA) = manager.AddProbe(target);
         var (second, errorB) = manager.AddProbe(target);
 
-        Assert.That(errorA is null).Is.True();
-        Assert.That(errorB is null).Is.True();
-        Assert.That(ReferenceEquals(first, second)).Is.True();
-        Assert.ThatCollection(manager.ActiveProbes).Has.Count(1);
+        Expect.IsTrue(errorA is null);
+        Expect.IsTrue(errorB is null);
+        Expect.IsTrue(ReferenceEquals(first, second));
+        Expect.AreEqual(1, manager.ActiveProbes.Count);
 
         _ = manager.RemoveProbe(first!.Id);
     }

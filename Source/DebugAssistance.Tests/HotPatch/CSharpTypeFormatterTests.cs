@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class CSharpTypeFormatterTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class CSharpTypeFormatterTests
 {
     private sealed class GenericFixture<T>
     {
@@ -15,17 +15,17 @@ internal static class CSharpTypeFormatterTests
 
     [Test]
     public static void FormatTypeRendersAClosedGenericTypeAsValidCSharp() =>
-        Assert
-            .That(CSharpTypeFormatter.FormatType(typeof(List<int>)))
-            .Is.EqualTo("System.Collections.Generic.List<int>");
+        Expect.AreEqual(
+            "System.Collections.Generic.List<int>",
+            CSharpTypeFormatter.FormatType(typeof(List<int>))
+        );
 
     [Test]
     public static void FormatTypeRendersANestedClosedGenericTypeAsValidCSharp() =>
-        Assert
-            .That(CSharpTypeFormatter.FormatType(typeof(GenericFixture<string>)))
-            .Is.EqualTo(
-                "DebugAssistance.Tests.HotPatch.CSharpTypeFormatterTests.GenericFixture<string>"
-            );
+        Expect.AreEqual(
+            "DebugAssistance.Tests.HotPatch.CSharpTypeFormatterTests.GenericFixture<string>",
+            CSharpTypeFormatter.FormatType(typeof(GenericFixture<string>))
+        );
 
     // This is the scenario fb408e1 fixed for ProjectScaffolder's own formatter (and the reason
     // DescribeMethod routes through this shared one too): Type.FullName on a closed generic type
@@ -37,11 +37,10 @@ internal static class CSharpTypeFormatterTests
     {
         var method = typeof(GenericFixture<string>).GetMethod(nameof(GenericFixture<>.DoTheThing));
 
-        Assert
-            .That(CSharpTypeFormatter.DescribeMethod(method))
-            .Is.EqualTo(
-                "DebugAssistance.Tests.HotPatch.CSharpTypeFormatterTests.GenericFixture<string>.DoTheThing"
-            );
+        Expect.AreEqual(
+            "DebugAssistance.Tests.HotPatch.CSharpTypeFormatterTests.GenericFixture<string>.DoTheThing",
+            CSharpTypeFormatter.DescribeMethod(method)
+        );
     }
 
     // Regression coverage for a live stack overflow: a captured frame on
@@ -52,7 +51,5 @@ internal static class CSharpTypeFormatterTests
     // load-bearing.
     [Test]
     public static void FormatTypeTerminatesForANestedTypeOfAGenericCollection() =>
-        Assert
-            .That(CSharpTypeFormatter.FormatType(typeof(List<int>.Enumerator)).Length > 0)
-            .Is.True();
+        Expect.IsTrue(CSharpTypeFormatter.FormatType(typeof(List<int>.Enumerator)).Length > 0);
 }

@@ -1,11 +1,11 @@
 using DebugAssistance.Capture;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class ProjectScaffolderTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ProjectScaffolderTests
 {
     private sealed class SignatureFixtureMethods
     {
@@ -73,9 +73,9 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
-        Assert.That(result.Success).Is.False();
-        Assert.That(result.Error is not null).Is.True();
-        Assert.ThatCollection(Directory.GetFileSystemEntries(projectDir)).Has.Count(1);
+        Expect.IsFalse(result.Success);
+        Expect.IsTrue(result.Error is not null);
+        Expect.AreEqual(1, Directory.GetFileSystemEntries(projectDir).Length);
     }
 
     [Test]
@@ -87,9 +87,9 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
-        Assert.That(result.Success).Is.True();
-        Assert.That(File.Exists(Path.Combine(dir, "MyPatch", "MyPatch.csproj"))).Is.True();
-        Assert.That(File.Exists(Path.Combine(dir, "unrelated.txt"))).Is.True();
+        Expect.IsTrue(result.Success);
+        Expect.IsTrue(File.Exists(Path.Combine(dir, "MyPatch", "MyPatch.csproj")));
+        Expect.IsTrue(File.Exists(Path.Combine(dir, "unrelated.txt")));
     }
 
     [Test]
@@ -99,8 +99,8 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
-        Assert.That(result.Success).Is.True();
-        Assert.That(Directory.Exists(Path.Combine(dir, "MyPatch"))).Is.True();
+        Expect.IsTrue(result.Success);
+        Expect.IsTrue(Directory.Exists(Path.Combine(dir, "MyPatch")));
     }
 
     [Test]
@@ -110,7 +110,7 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
-        Assert.That(result.ProjectDirectory).Is.EqualTo(Path.Combine(dir, "MyPatch"));
+        Expect.AreEqual(Path.Combine(dir, "MyPatch"), result.ProjectDirectory);
     }
 
     [Test]
@@ -120,9 +120,10 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
-        Assert
-            .That(result.ExpectedAssemblyPath)
-            .Is.EqualTo(Path.Combine(dir, "MyPatch", "bin", "Debug", "net481", "MyPatch.dll"));
+        Expect.AreEqual(
+            Path.Combine(dir, "MyPatch", "bin", "Debug", "net481", "MyPatch.dll"),
+            result.ExpectedAssemblyPath
+        );
     }
 
     [Test]
@@ -132,8 +133,8 @@ internal static class ProjectScaffolderTests
 
         var result = ProjectScaffolder.Scaffold(dir, "Invalid/Name*", null, null);
 
-        Assert.That(result.Success).Is.False();
-        Assert.That(Directory.Exists(dir)).Is.False();
+        Expect.IsFalse(result.Success);
+        Expect.IsFalse(Directory.Exists(dir));
     }
 
     [Test]
@@ -144,10 +145,10 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
         var projectDir = Path.Combine(dir, "MyPatch");
 
-        Assert.That(File.Exists(Path.Combine(projectDir, "MyPatch.csproj"))).Is.True();
-        Assert.That(File.Exists(Path.Combine(projectDir, "GlobalUsings.cs"))).Is.True();
-        Assert.That(File.Exists(Path.Combine(projectDir, ".gitignore"))).Is.True();
-        Assert.That(File.Exists(Path.Combine(projectDir, "Patches.cs"))).Is.True();
+        Expect.IsTrue(File.Exists(Path.Combine(projectDir, "MyPatch.csproj")));
+        Expect.IsTrue(File.Exists(Path.Combine(projectDir, "GlobalUsings.cs")));
+        Expect.IsTrue(File.Exists(Path.Combine(projectDir, ".gitignore")));
+        Expect.IsTrue(File.Exists(Path.Combine(projectDir, "Patches.cs")));
     }
 
     [Test]
@@ -158,51 +159,36 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert
-            .That(
-                csproj.Contains(
-                    "<TargetFramework>net481</TargetFramework>",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            csproj.Contains("<TargetFramework>net481</TargetFramework>", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                "<PackageReference Include=\"Krafs.Rimworld.Ref\" Version=\"1.6.*\">",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains(
-                    "<PackageReference Include=\"Krafs.Rimworld.Ref\" Version=\"1.6.*\">",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                "<PackageReference Include=\"Lib.Harmony\" Version=\"2.4.2\">",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains(
-                    "<PackageReference Include=\"Lib.Harmony\" Version=\"2.4.2\">",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                "<PackageReference Include=\"Krafs.Publicizer\" Version=\"2.2.1\">",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains(
-                    "<PackageReference Include=\"Krafs.Publicizer\" Version=\"2.2.1\">",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                "<PackageReference Include=\"PolySharp\" Version=\"1.14.1\">",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains(
-                    "<PackageReference Include=\"PolySharp\" Version=\"1.14.1\">",
-                    StringComparison.Ordinal
-                )
-            )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains("<ExcludeAssets>runtime</ExcludeAssets>", StringComparison.Ordinal)
-            )
-            .Is.True();
+        );
+        Expect.IsTrue(
+            csproj.Contains("<ExcludeAssets>runtime</ExcludeAssets>", StringComparison.Ordinal)
+        );
     }
 
     // DebugAssistance's own assembly is always referenced (so [ConveniencePatch] is available even
@@ -217,7 +203,7 @@ internal static class ProjectScaffolderTests
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
         var referenceTag = $"<Reference Include=\"{debugAssistanceAssembly.GetName().Name}\">";
-        Assert.That(csproj.Contains(referenceTag, StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(csproj.Contains(referenceTag, StringComparison.Ordinal));
 
         var index = 0;
         var count = 0;
@@ -228,7 +214,7 @@ internal static class ProjectScaffolderTests
             count++;
             index++;
         }
-        Assert.That(count).Is.EqualTo(1);
+        Expect.AreEqual(1, count);
     }
 
     // SignatureFixtureMethods lives in this test assembly, which -- like any third-party mod
@@ -246,23 +232,19 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert
-            .That(
-                csproj.Contains(
-                    $"<Reference Include=\"{thisAssembly.GetName().Name}\">",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            csproj.Contains(
+                $"<Reference Include=\"{thisAssembly.GetName().Name}\">",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                csproj.Contains(
-                    $"<HintPath>{thisAssembly.Location}</HintPath>",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                $"<HintPath>{thisAssembly.Location}</HintPath>",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert.That(File.Exists(thisAssembly.Location)).Is.True();
+        );
+        Expect.IsTrue(File.Exists(thisAssembly.Location));
     }
 
     // The referenced mod assembly is already loaded into the running game, so it must not be
@@ -278,9 +260,7 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert
-            .That(csproj.Contains("<Private>false</Private>", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(csproj.Contains("<Private>false</Private>", StringComparison.Ordinal));
     }
 
     // A mod type only ever reached through a generic argument (List<GenericArgumentType>, not a
@@ -307,7 +287,7 @@ internal static class ProjectScaffolderTests
             occurrences++;
             index += referenceTag.Length;
         }
-        Assert.That(occurrences).Is.EqualTo(1);
+        Expect.AreEqual(1, occurrences);
     }
 
     [Test]
@@ -318,7 +298,7 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert.That(csproj.Contains("<Publicize Include=", StringComparison.Ordinal)).Is.False();
+        Expect.IsFalse(csproj.Contains("<Publicize Include=", StringComparison.Ordinal));
     }
 
     // Math and its Abs overload are both public BCL members, so referencing them needs no
@@ -332,7 +312,7 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert.That(csproj.Contains("<Publicize Include=", StringComparison.Ordinal)).Is.False();
+        Expect.IsFalse(csproj.Contains("<Publicize Include=", StringComparison.Ordinal));
     }
 
     // SignatureFixtureMethods is a private nested class, so its declaring type isn't visible
@@ -350,14 +330,9 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
-        Assert
-            .That(
-                csproj.Contains(
-                    $"<Publicize Include=\"{assemblyName}\" />",
-                    StringComparison.Ordinal
-                )
-            )
-            .Is.True();
+        Expect.IsTrue(
+            csproj.Contains($"<Publicize Include=\"{assemblyName}\" />", StringComparison.Ordinal)
+        );
     }
 
     // The declaring type and the generic argument type are both non-public and both live in this
@@ -382,7 +357,7 @@ internal static class ProjectScaffolderTests
             occurrences++;
             index += publicizeTag.Length;
         }
-        Assert.That(occurrences).Is.EqualTo(1);
+        Expect.AreEqual(1, occurrences);
     }
 
     [Test]
@@ -393,18 +368,10 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var globalUsings = File.ReadAllText(Path.Combine(dir, "MyPatch", "GlobalUsings.cs"));
-        Assert
-            .That(globalUsings.Contains("global using HarmonyLib;", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(globalUsings.Contains("global using RimWorld;", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(globalUsings.Contains("global using UnityEngine;", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(globalUsings.Contains("global using Verse;", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(globalUsings.Contains("global using HarmonyLib;", StringComparison.Ordinal));
+        Expect.IsTrue(globalUsings.Contains("global using RimWorld;", StringComparison.Ordinal));
+        Expect.IsTrue(globalUsings.Contains("global using UnityEngine;", StringComparison.Ordinal));
+        Expect.IsTrue(globalUsings.Contains("global using Verse;", StringComparison.Ordinal));
     }
 
     [Test]
@@ -415,8 +382,8 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var gitignore = File.ReadAllText(Path.Combine(dir, "MyPatch", ".gitignore"));
-        Assert.That(gitignore.Contains("bin/", StringComparison.Ordinal)).Is.True();
-        Assert.That(gitignore.Contains("obj/", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(gitignore.Contains("bin/", StringComparison.Ordinal));
+        Expect.IsTrue(gitignore.Contains("obj/", StringComparison.Ordinal));
     }
 
     [Test]
@@ -427,28 +394,20 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(patches.Contains("internal static bool Prefix()", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(patches.Contains("internal static void Postfix()", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static IEnumerable<CodeInstruction> Transpiler(",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(patches.Contains("internal static bool Prefix()", StringComparison.Ordinal));
+        Expect.IsTrue(patches.Contains("internal static void Postfix()", StringComparison.Ordinal));
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static IEnumerable<CodeInstruction> Transpiler(",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static Exception? Finalizer(Exception? __exception)",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static Exception? Finalizer(Exception? __exception)",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -459,9 +418,7 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(patches.Contains("// Generated from a captured", StringComparison.Ordinal))
-            .Is.False();
+        Expect.IsFalse(patches.Contains("// Generated from a captured", StringComparison.Ordinal));
     }
 
     [Test]
@@ -473,14 +430,12 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, context);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    "// Generated from a captured System.NullReferenceException: Object reference not set to an instance of an object.",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                "// Generated from a captured System.NullReferenceException: Object reference not set to an instance of an object.",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -494,22 +449,18 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static bool Prefix(int index, ref bool flag)",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static bool Prefix(int index, ref bool flag)",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static void Postfix(int index, ref bool flag, ref bool __result)",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static void Postfix(int index, ref bool flag, ref bool __result)",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -523,22 +474,18 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static bool Prefix(System.Collections.Generic.List<int> indices)",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static bool Prefix(System.Collections.Generic.List<int> indices)",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static void Postfix(System.Collections.Generic.List<int> indices, ref System.Collections.Generic.List<string> __result)",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            patches.Contains(
+                "internal static void Postfix(System.Collections.Generic.List<int> indices, ref System.Collections.Generic.List<string> __result)",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -552,15 +499,13 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert.That(patches.Contains("ref bool __result)", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    "internal static bool Prefix(int index, ref bool flag, ref",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(patches.Contains("ref bool __result)", StringComparison.Ordinal));
+        Expect.IsFalse(
+            patches.Contains(
+                "internal static bool Prefix(int index, ref bool flag, ref",
+                StringComparison.Ordinal
             )
-            .Is.False();
+        );
     }
 
     [Test]
@@ -574,13 +519,9 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(patches.Contains("internal static bool Prefix()", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(patches.Contains("internal static void Postfix()", StringComparison.Ordinal))
-            .Is.True();
-        Assert.That(patches.Contains("__result", StringComparison.Ordinal)).Is.False();
+        Expect.IsTrue(patches.Contains("internal static bool Prefix()", StringComparison.Ordinal));
+        Expect.IsTrue(patches.Contains("internal static void Postfix()", StringComparison.Ordinal));
+        Expect.IsFalse(patches.Contains("__result", StringComparison.Ordinal));
     }
 
     [Test]
@@ -595,22 +536,18 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    $"internal static bool Prefix({declaringTypeName} __instance, string label)",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                $"internal static bool Prefix({declaringTypeName} __instance, string label)",
+                StringComparison.Ordinal
             )
-            .Is.True();
-        Assert
-            .That(
-                patches.Contains(
-                    $"internal static void Postfix({declaringTypeName} __instance, string label, ref bool __result)",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            patches.Contains(
+                $"internal static void Postfix({declaringTypeName} __instance, string label, ref bool __result)",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -621,7 +558,7 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert.That(patches.Contains("[HarmonyPatch(", StringComparison.Ordinal)).Is.False();
+        Expect.IsFalse(patches.Contains("[HarmonyPatch(", StringComparison.Ordinal));
     }
 
     [Test]
@@ -636,14 +573,12 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    $"[HarmonyPatch(typeof({declaringTypeName}), nameof({declaringTypeName}.StaticVoidNoParams))]",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                $"[HarmonyPatch(typeof({declaringTypeName}), nameof({declaringTypeName}.StaticVoidNoParams))]",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -656,14 +591,12 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert
-            .That(
-                patches.Contains(
-                    $"[HarmonyPatch(typeof({declaringTypeName}), MethodType.Constructor)]",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            patches.Contains(
+                $"[HarmonyPatch(typeof({declaringTypeName}), MethodType.Constructor)]",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -674,23 +607,25 @@ internal static class ProjectScaffolderTests
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         var patches = File.ReadAllText(Path.Combine(dir, "MyPatch", "Patches.cs"));
-        Assert.That(patches.Contains("[HarmonyPrefix]", StringComparison.Ordinal)).Is.True();
-        Assert.That(patches.Contains("[HarmonyPostfix]", StringComparison.Ordinal)).Is.True();
-        Assert.That(patches.Contains("[HarmonyTranspiler]", StringComparison.Ordinal)).Is.True();
-        Assert.That(patches.Contains("[HarmonyFinalizer]", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(patches.Contains("[HarmonyPrefix]", StringComparison.Ordinal));
+        Expect.IsTrue(patches.Contains("[HarmonyPostfix]", StringComparison.Ordinal));
+        Expect.IsTrue(patches.Contains("[HarmonyTranspiler]", StringComparison.Ordinal));
+        Expect.IsTrue(patches.Contains("[HarmonyFinalizer]", StringComparison.Ordinal));
     }
 
     [Test]
     public static void SuggestProjectNameReturnsDefaultWithoutATargetMethod() =>
-        Assert
-            .That(ProjectScaffolder.SuggestProjectName(null, null))
-            .Is.EqualTo(ProjectScaffolder.DefaultProjectName);
+        Expect.AreEqual(
+            ProjectScaffolder.DefaultProjectName,
+            ProjectScaffolder.SuggestProjectName(null, null)
+        );
 
     [Test]
     public static void SuggestProjectNameReturnsDefaultWithoutATargetMethodEvenWithContext() =>
-        Assert
-            .That(ProjectScaffolder.SuggestProjectName(null, FixtureError()))
-            .Is.EqualTo(ProjectScaffolder.DefaultProjectName);
+        Expect.AreEqual(
+            ProjectScaffolder.DefaultProjectName,
+            ProjectScaffolder.SuggestProjectName(null, FixtureError())
+        );
 
     [Test]
     public static void SuggestProjectNameIncludesTheSanitizedTypeAndMethodNameForAFrame()
@@ -699,7 +634,7 @@ internal static class ProjectScaffolderTests
 
         var name = ProjectScaffolder.SuggestProjectName(target, null);
 
-        Assert.That(name).Is.EqualTo("DebugAssistancePatch_Short_Go");
+        Expect.AreEqual("DebugAssistancePatch_Short_Go", name);
     }
 
     [Test]
@@ -711,9 +646,9 @@ internal static class ProjectScaffolderTests
 
         var name = ProjectScaffolder.SuggestProjectName(target, FixtureError());
 
-        Assert.That(name.Length <= 40).Is.True();
-        Assert.That(GenText.IsValidFilename(name)).Is.True();
-        Assert.That(name.EndsWith('_')).Is.False();
+        Expect.IsTrue(name.Length <= 40);
+        Expect.IsTrue(GenText.IsValidFilename(name));
+        Expect.IsFalse(name.EndsWith('_'));
     }
 
     [Test]
@@ -723,7 +658,7 @@ internal static class ProjectScaffolderTests
 
         var name = ProjectScaffolder.SuggestProjectName(target, FixtureErrorWithShortTypeName());
 
-        Assert.That(name).Is.EqualTo("DebugAssistancePatch_Short_Go_Foo");
+        Expect.AreEqual("DebugAssistancePatch_Short_Go_Foo", name);
     }
 
     [Test]
@@ -739,10 +674,11 @@ internal static class ProjectScaffolderTests
             new Dictionary<string, string> { ["CLAUDE.md"] = "# Instructions" }
         );
 
-        Assert.That(result.Success).Is.True();
-        Assert
-            .That(File.ReadAllText(Path.Combine(dir, "MyPatch", "CLAUDE.md")))
-            .Is.EqualTo("# Instructions");
+        Expect.IsTrue(result.Success);
+        Expect.AreEqual(
+            "# Instructions",
+            File.ReadAllText(Path.Combine(dir, "MyPatch", "CLAUDE.md"))
+        );
     }
 
     [Test]
@@ -758,6 +694,6 @@ internal static class ProjectScaffolderTests
             new Dictionary<string, string> { ["CLAUDE.md"] = "# Instructions" }
         );
 
-        Assert.That(Directory.Exists(dir)).Is.False();
+        Expect.IsFalse(Directory.Exists(dir));
     }
 }

@@ -1,10 +1,16 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
+using MethodType = HarmonyLib.MethodType;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class PatchAttributeScannerTests
+// Every test scans this whole assembly, so each one sees the scanner skip the deliberately
+// unresolvable NullTargetMethodPatch and TargetMethodWithNamedTargetPatch.
+[TestFixture(TestType.MainMenu)]
+[WarningsAllowed(
+    @"Skipping DebugAssistance\.Tests\.HotPatch\.PatchAttributeScannerTests\+(NullTargetMethodPatch|TargetMethodWithNamedTargetPatch) while scanning"
+)]
+internal sealed class PatchAttributeScannerTests
 {
 #pragma warning disable IDE0060 // Remove unused parameter -- only its type matters to the test
     private sealed class Targets
@@ -138,15 +144,15 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(ClassLevelPatches));
         var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
 
-        Assert.ThatCollection(discovered).Has.Count(4);
+        Expect.AreEqual(4, discovered.Count);
         var patchTypes = discovered.Select(d => d.PatchType).ToList();
-        Assert.ThatCollection(patchTypes).Does.Contain(OnTheFlyPatchType.Prefix);
-        Assert.ThatCollection(patchTypes).Does.Contain(OnTheFlyPatchType.Postfix);
-        Assert.ThatCollection(patchTypes).Does.Contain(OnTheFlyPatchType.Transpiler);
-        Assert.ThatCollection(patchTypes).Does.Contain(OnTheFlyPatchType.Finalizer);
+        Expect.IsTrue(patchTypes.Contains(OnTheFlyPatchType.Prefix));
+        Expect.IsTrue(patchTypes.Contains(OnTheFlyPatchType.Postfix));
+        Expect.IsTrue(patchTypes.Contains(OnTheFlyPatchType.Transpiler));
+        Expect.IsTrue(patchTypes.Contains(OnTheFlyPatchType.Finalizer));
         foreach (var d in discovered)
         {
-            Assert.That(d.Target == fooMethod).Is.True();
+            Expect.IsTrue(d.Target == fooMethod);
         }
     }
 
@@ -155,7 +161,7 @@ internal static class PatchAttributeScannerTests
     {
         var discovered = DiscoveredFrom(typeof(ClassLevelPatches));
 
-        Assert.That(discovered.Any(d => d.PatchMethod.Name == "NotAPatchMethod")).Is.False();
+        Expect.IsFalse(discovered.Any(d => d.PatchMethod.Name == "NotAPatchMethod"));
     }
 
     [Test]
@@ -164,9 +170,9 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(ConstructorTargetPatch));
         var constructor = typeof(Targets).GetConstructor(Type.EmptyTypes);
 
-        Assert.ThatCollection(discovered).Has.Count(1);
-        Assert.That(discovered[0].Target == constructor).Is.True();
-        Assert.That(discovered[0].PatchType).Is.EqualTo(OnTheFlyPatchType.Prefix);
+        Expect.AreEqual(1, discovered.Count);
+        Expect.IsTrue(discovered[0].Target == constructor);
+        Expect.AreEqual(OnTheFlyPatchType.Prefix, discovered[0].PatchType);
     }
 
     [Test]
@@ -175,8 +181,8 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(MethodLevelPatch));
         var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
 
-        Assert.ThatCollection(discovered).Has.Count(1);
-        Assert.That(discovered[0].Target == barMethod).Is.True();
+        Expect.AreEqual(1, discovered.Count);
+        Expect.IsTrue(discovered[0].Target == barMethod);
     }
 
     [Test]
@@ -184,7 +190,7 @@ internal static class PatchAttributeScannerTests
     {
         var discovered = DiscoveredFrom(typeof(UnresolvableTargetPatch));
 
-        Assert.ThatCollection(discovered).Has.Count(0);
+        Expect.AreEqual(0, discovered.Count);
     }
 
     [Test]
@@ -193,9 +199,9 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(NameOnlyPatch));
         var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
 
-        Assert.ThatCollection(discovered).Has.Count(1);
-        Assert.That(discovered[0].Target == barMethod).Is.True();
-        Assert.That(discovered[0].PatchType).Is.EqualTo(OnTheFlyPatchType.Postfix);
+        Expect.AreEqual(1, discovered.Count);
+        Expect.IsTrue(discovered[0].Target == barMethod);
+        Expect.AreEqual(OnTheFlyPatchType.Postfix, discovered[0].PatchType);
     }
 
     [Test]
@@ -204,8 +210,8 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(GetterTargetPatch));
         var getter = typeof(Targets).GetProperty(nameof(Targets.Baz)).GetGetMethod();
 
-        Assert.ThatCollection(discovered).Has.Count(1);
-        Assert.That(discovered[0].Target == getter).Is.True();
+        Expect.AreEqual(1, discovered.Count);
+        Expect.IsTrue(discovered[0].Target == getter);
     }
 
     [Test]
@@ -214,23 +220,19 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(TargetMethodPatch));
         var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
 
-        Assert.ThatCollection(discovered).Has.Count(2);
-        Assert.That(discovered.All(d => d.Target == fooMethod)).Is.True();
-        Assert
-            .That(
-                discovered.Any(d =>
-                    d.PatchMethod.Name == "Prefix" && d.PatchType == OnTheFlyPatchType.Prefix
-                )
+        Expect.AreEqual(2, discovered.Count);
+        Expect.IsTrue(discovered.All(d => d.Target == fooMethod));
+        Expect.IsTrue(
+            discovered.Any(d =>
+                d.PatchMethod.Name == "Prefix" && d.PatchType == OnTheFlyPatchType.Prefix
             )
-            .Is.True();
-        Assert
-            .That(
-                discovered.Any(d =>
-                    d.PatchMethod.Name == "AttributedPostfix"
-                    && d.PatchType == OnTheFlyPatchType.Postfix
-                )
+        );
+        Expect.IsTrue(
+            discovered.Any(d =>
+                d.PatchMethod.Name == "AttributedPostfix"
+                && d.PatchType == OnTheFlyPatchType.Postfix
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -239,8 +241,8 @@ internal static class PatchAttributeScannerTests
         var discovered = DiscoveredFrom(typeof(AttributedTargetMethodPatch));
         var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
 
-        Assert.ThatCollection(discovered).Has.Count(1);
-        Assert.That(discovered[0].Target == barMethod).Is.True();
+        Expect.AreEqual(1, discovered.Count);
+        Expect.IsTrue(discovered[0].Target == barMethod);
     }
 
     [Test]
@@ -250,14 +252,12 @@ internal static class PatchAttributeScannerTests
         var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
         var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
 
-        Assert.ThatCollection(discovered).Has.Count(4);
+        Expect.AreEqual(4, discovered.Count);
         foreach (var target in new[] { fooMethod, barMethod })
         {
             foreach (var patchType in new[] { OnTheFlyPatchType.Prefix, OnTheFlyPatchType.Postfix })
             {
-                Assert
-                    .That(discovered.Any(d => d.Target == target && d.PatchType == patchType))
-                    .Is.True();
+                Expect.IsTrue(discovered.Any(d => d.Target == target && d.PatchType == patchType));
             }
         }
     }
@@ -267,7 +267,7 @@ internal static class PatchAttributeScannerTests
     {
         var discovered = DiscoveredFrom(typeof(NullTargetMethodPatch));
 
-        Assert.ThatCollection(discovered).Has.Count(0);
+        Expect.AreEqual(0, discovered.Count);
     }
 
     [Test]
@@ -275,6 +275,6 @@ internal static class PatchAttributeScannerTests
     {
         var discovered = DiscoveredFrom(typeof(TargetMethodWithNamedTargetPatch));
 
-        Assert.ThatCollection(discovered).Has.Count(0);
+        Expect.AreEqual(0, discovered.Count);
     }
 }

@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class OnTheFlyPatchTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class OnTheFlyPatchTests
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FixtureTarget() { }
@@ -34,13 +34,13 @@ internal static class OnTheFlyPatchTests
             OnTheFlyPatchOrigin.Discovered
         );
 
-        Assert.That(patch.Target.Name).Is.EqualTo(target.Name);
-        Assert.That(patch.PatchMethod.Name).Is.EqualTo(patchMethod.Name);
-        Assert.That(patch.AppliedMethod.Name).Is.EqualTo(patchMethod.Name);
-        Assert.That(patch.PatchType).Is.EqualTo(OnTheFlyPatchType.Prefix);
-        Assert.That(patch.SourceAssemblyPath).Is.EqualTo("/some/path/Patches.dll");
-        Assert.That(patch.SourceAssemblyGeneration).Is.EqualTo(3);
-        Assert.That(patch.Origin).Is.EqualTo(OnTheFlyPatchOrigin.Discovered);
+        Expect.AreEqual(target.Name, patch.Target.Name);
+        Expect.AreEqual(patchMethod.Name, patch.PatchMethod.Name);
+        Expect.AreEqual(patchMethod.Name, patch.AppliedMethod.Name);
+        Expect.AreEqual(OnTheFlyPatchType.Prefix, patch.PatchType);
+        Expect.AreEqual("/some/path/Patches.dll", patch.SourceAssemblyPath);
+        Expect.AreEqual(3, patch.SourceAssemblyGeneration);
+        Expect.AreEqual(OnTheFlyPatchOrigin.Discovered, patch.Origin);
     }
 
     [Test]
@@ -72,6 +72,6 @@ internal static class OnTheFlyPatchTests
             1
         );
 
-        Assert.That(first.Id.Equals(second.Id)).Is.False();
+        Expect.IsFalse(first.Id.Equals(second.Id));
     }
 }

@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class RawCaptureCorrelatorTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class RawCaptureCorrelatorTests
 {
     private static RawCapture MakeCapture(
         string errorTypeName,
@@ -25,7 +25,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindMatch([candidate], logText);
 
-        Assert.That(ReferenceEquals(match, candidate)).Is.True();
+        Expect.IsTrue(ReferenceEquals(match, candidate));
     }
 
     [Test]
@@ -37,7 +37,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindMatch([candidate], logText);
 
-        Assert.That(ReferenceEquals(match, candidate)).Is.True();
+        Expect.IsTrue(ReferenceEquals(match, candidate));
     }
 
     [Test]
@@ -48,7 +48,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindMatch([candidate], logText);
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     [Test]
@@ -59,7 +59,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindMatch([candidate], logText);
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     [Test]
@@ -71,7 +71,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindMatch([older, newer], logText);
 
-        Assert.That(ReferenceEquals(match, newer)).Is.True();
+        Expect.IsTrue(ReferenceEquals(match, newer));
     }
 
     [Test]
@@ -79,7 +79,7 @@ internal static class RawCaptureCorrelatorTests
     {
         var match = RawCaptureCorrelator.FindMatch([], "System.Exception: boom");
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     [Test]
@@ -93,7 +93,7 @@ internal static class RawCaptureCorrelatorTests
         // The type/message aren't present in a collapsed placeholder, so this correctly falls
         // back to "no correlation" — LogCaptureHook then falls back to text-only parsing, which
         // itself can't recover the lost frame detail; that's the residual risk this bug leaves.
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     private static RawCapture MakeTextOnlyCapture(string rawText, DateTime? timestamp = null) =>
@@ -107,7 +107,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindTextMatch([candidate], logText);
 
-        Assert.That(ReferenceEquals(match, candidate)).Is.True();
+        Expect.IsTrue(ReferenceEquals(match, candidate));
     }
 
     [Test]
@@ -118,7 +118,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindTextMatch([candidate], logText);
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     [Test]
@@ -128,7 +128,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindTextMatch([candidate], "anything at all");
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 
     [Test]
@@ -140,7 +140,7 @@ internal static class RawCaptureCorrelatorTests
 
         var match = RawCaptureCorrelator.FindTextMatch([older, newer], logText);
 
-        Assert.That(ReferenceEquals(match, newer)).Is.True();
+        Expect.IsTrue(ReferenceEquals(match, newer));
     }
 
     [Test]
@@ -148,6 +148,6 @@ internal static class RawCaptureCorrelatorTests
     {
         var match = RawCaptureCorrelator.FindTextMatch([], "  at Foo.Bar()");
 
-        Assert.That(match is null).Is.True();
+        Expect.IsTrue(match is null);
     }
 }

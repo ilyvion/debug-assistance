@@ -1,11 +1,11 @@
 using DebugAssistance.Capture;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class ErrorRouteResolverTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ErrorRouteResolverTests
 {
     private static CapturedError MakeError(
         string dedupeKeySeed = "a",
@@ -33,7 +33,7 @@ internal static class ErrorRouteResolverTests
     {
         var result = ErrorRouteResolver.FindError([MakeError()], "no-such-key");
 
-        Assert.That(result is null).Is.True();
+        Expect.IsTrue(result is null);
     }
 
     [Test]
@@ -43,7 +43,7 @@ internal static class ErrorRouteResolverTests
 
         var result = ErrorRouteResolver.FindError([capturedError], capturedError.DedupeKey);
 
-        Assert.That(ReferenceEquals(result, capturedError)).Is.True();
+        Expect.IsTrue(ReferenceEquals(result, capturedError));
     }
 
     [Test]
@@ -57,9 +57,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Error not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Error not found", error);
     }
 
     [Test]
@@ -75,9 +75,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Frame not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Frame not found", error);
     }
 
     [Test]
@@ -93,9 +93,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Frame not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Frame not found", error);
     }
 
     [Test]
@@ -111,9 +111,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Frame not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Frame not found", error);
     }
 
     [Test]
@@ -131,9 +131,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.True();
-        Assert.That(error is null).Is.True();
-        Assert.That(ReferenceEquals(frame, second)).Is.True();
+        Expect.IsTrue(success);
+        Expect.IsTrue(error is null);
+        Expect.IsTrue(ReferenceEquals(frame, second));
     }
 
     [Test]
@@ -148,9 +148,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Error not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Error not found", error);
     }
 
     [Test]
@@ -167,9 +167,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Cause not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Cause not found", error);
     }
 
     [Test]
@@ -186,9 +186,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Cause not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Cause not found", error);
     }
 
     [Test]
@@ -205,9 +205,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.False();
-        Assert.That(frame is null).Is.True();
-        Assert.That(error).Is.EqualTo("Frame not found");
+        Expect.IsFalse(success);
+        Expect.IsTrue(frame is null);
+        Expect.AreEqual("Frame not found", error);
     }
 
     [Test]
@@ -232,9 +232,9 @@ internal static class ErrorRouteResolverTests
             out var error
         );
 
-        Assert.That(success).Is.True();
-        Assert.That(error is null).Is.True();
-        Assert.That(ReferenceEquals(frame, secondCauseFrame)).Is.True();
+        Expect.IsTrue(success);
+        Expect.IsTrue(error is null);
+        Expect.IsTrue(ReferenceEquals(frame, secondCauseFrame));
     }
 
     [Test]
@@ -247,6 +247,6 @@ internal static class ErrorRouteResolverTests
             $" {string.Concat(error.Code.Select(char.ToLowerInvariant))} "
         );
 
-        Assert.That(ReferenceEquals(result, error)).Is.True();
+        Expect.IsTrue(ReferenceEquals(result, error));
     }
 }

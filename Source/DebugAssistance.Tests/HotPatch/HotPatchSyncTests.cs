@@ -1,11 +1,11 @@
 using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class HotPatchSyncTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class HotPatchSyncTests
 {
     // Each test uses its own path so DiscoveredPatchExclusions and PreviousGenerationPatches never
     // see another test's state.
@@ -97,11 +97,11 @@ internal static class HotPatchSyncTests
                 [DiscoveredAddTen()]
             );
 
-            Assert.ThatCollection(result.Added).Has.Count(1);
-            Assert.ThatCollection(result.Replaced).Has.Count(0);
-            Assert.That(result.Added[0].Origin).Is.EqualTo(OnTheFlyPatchOrigin.Discovered);
-            Assert.That(result.Added[0].SourceAssemblyGeneration).Is.EqualTo(1);
-            Assert.That(DiscoveredTarget(1)).Is.EqualTo(11);
+            Expect.AreEqual(1, result.Added.Count);
+            Expect.AreEqual(0, result.Replaced.Count);
+            Expect.AreEqual(OnTheFlyPatchOrigin.Discovered, result.Added[0].Origin);
+            Expect.AreEqual(1, result.Added[0].SourceAssemblyGeneration);
+            Expect.AreEqual(11, DiscoveredTarget(1));
         }
         finally
         {
@@ -137,12 +137,12 @@ internal static class HotPatchSyncTests
                 [discovered]
             );
 
-            Assert.ThatCollection(result.Replaced).Has.Count(1);
-            Assert.ThatCollection(result.Added).Has.Count(0);
-            Assert.ThatCollection(result.Removed).Has.Count(0);
-            Assert.That(manager.ActivePatches.Any(patch => patch.Id == old!.Id)).Is.False();
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(1);
-            Assert.That(DiscoveredTarget(1)).Is.EqualTo(11);
+            Expect.AreEqual(1, result.Replaced.Count);
+            Expect.AreEqual(0, result.Added.Count);
+            Expect.AreEqual(0, result.Removed.Count);
+            Expect.IsFalse(manager.ActivePatches.Any(patch => patch.Id == old!.Id));
+            Expect.AreEqual(1, manager.ActivePatches.Count);
+            Expect.AreEqual(11, DiscoveredTarget(1));
         }
         finally
         {
@@ -176,10 +176,10 @@ internal static class HotPatchSyncTests
                 []
             );
 
-            Assert.ThatCollection(result.Removed).Has.Count(1);
-            Assert.That(result.Removed[0].Id.Equals(old!.Id)).Is.True();
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(0);
-            Assert.That(DiscoveredTarget(1)).Is.EqualTo(1);
+            Expect.AreEqual(1, result.Removed.Count);
+            Expect.IsTrue(result.Removed[0].Id.Equals(old!.Id));
+            Expect.AreEqual(0, manager.ActivePatches.Count);
+            Expect.AreEqual(1, DiscoveredTarget(1));
         }
         finally
         {
@@ -199,10 +199,10 @@ internal static class HotPatchSyncTests
         {
             var result = HotPatchSync.Sync(manager, exclusions, path, NewBuild(), [], [discovered]);
 
-            Assert.ThatCollection(result.Skipped).Has.Count(1);
-            Assert.ThatCollection(result.Added).Has.Count(0);
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(0);
-            Assert.That(DiscoveredTarget(1)).Is.EqualTo(1);
+            Expect.AreEqual(1, result.Skipped.Count);
+            Expect.AreEqual(0, result.Added.Count);
+            Expect.AreEqual(0, manager.ActivePatches.Count);
+            Expect.AreEqual(1, DiscoveredTarget(1));
         }
         finally
         {
@@ -235,13 +235,13 @@ internal static class HotPatchSyncTests
                 []
             );
 
-            Assert.ThatCollection(result.Replaced).Has.Count(1);
+            Expect.AreEqual(1, result.Replaced.Count);
             var carried = result.Replaced[0];
-            Assert.That(carried.Id == old!.Id).Is.False();
-            Assert.That(carried.Origin).Is.EqualTo(OnTheFlyPatchOrigin.Manual);
-            Assert.That(carried.PatchType).Is.EqualTo(OnTheFlyPatchType.Postfix);
-            Assert.That(carried.SourceAssemblyGeneration).Is.EqualTo(2);
-            Assert.That(ManualTarget(1)).Is.EqualTo(101);
+            Expect.IsFalse(carried.Id == old!.Id);
+            Expect.AreEqual(OnTheFlyPatchOrigin.Manual, carried.Origin);
+            Expect.AreEqual(OnTheFlyPatchType.Postfix, carried.PatchType);
+            Expect.AreEqual(2, carried.SourceAssemblyGeneration);
+            Expect.AreEqual(101, ManualTarget(1));
         }
         finally
         {
@@ -265,7 +265,7 @@ internal static class HotPatchSyncTests
                 1,
                 OnTheFlyPatchOrigin.Manual
             );
-            Assert.That(error is null).Is.True();
+            Expect.IsTrue(error is null);
 
             var result = HotPatchSync.Sync(
                 manager,
@@ -276,9 +276,9 @@ internal static class HotPatchSyncTests
                 []
             );
 
-            Assert.ThatCollection(result.Failed).Has.Count(1);
-            Assert.That(result.Failed[0].Reason).Is.EqualTo(SyncFailureReason.NotFound);
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(0);
+            Expect.AreEqual(1, result.Failed.Count);
+            Expect.AreEqual(SyncFailureReason.NotFound, result.Failed[0].Reason);
+            Expect.AreEqual(0, manager.ActivePatches.Count);
         }
         finally
         {
@@ -305,7 +305,7 @@ internal static class HotPatchSyncTests
                 1,
                 OnTheFlyPatchOrigin.Manual
             );
-            Assert.That(error is null).Is.True();
+            Expect.IsTrue(error is null);
 
             var result = HotPatchSync.Sync(
                 manager,
@@ -316,9 +316,9 @@ internal static class HotPatchSyncTests
                 []
             );
 
-            Assert.ThatCollection(result.Failed).Has.Count(1);
-            Assert.That(result.Failed[0].Reason).Is.EqualTo(SyncFailureReason.Incompatible);
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(0);
+            Expect.AreEqual(1, result.Failed.Count);
+            Expect.AreEqual(SyncFailureReason.Incompatible, result.Failed[0].Reason);
+            Expect.AreEqual(0, manager.ActivePatches.Count);
         }
         finally
         {
@@ -354,10 +354,10 @@ internal static class HotPatchSyncTests
                 [discovered]
             );
 
-            Assert.ThatCollection(result.Replaced).Has.Count(1);
-            Assert.That(result.Replaced[0].Origin).Is.EqualTo(OnTheFlyPatchOrigin.Discovered);
-            Assert.ThatCollection(manager.ActivePatches).Has.Count(1);
-            Assert.That(DiscoveredTarget(1)).Is.EqualTo(11);
+            Expect.AreEqual(1, result.Replaced.Count);
+            Expect.AreEqual(OnTheFlyPatchOrigin.Discovered, result.Replaced[0].Origin);
+            Expect.AreEqual(1, manager.ActivePatches.Count);
+            Expect.AreEqual(11, DiscoveredTarget(1));
         }
         finally
         {
@@ -399,7 +399,7 @@ internal static class HotPatchSyncTests
             current
         );
 
-        Assert.ThatCollection(previous).Has.Count(1);
-        Assert.That(previous[0].Id.Equals(fromOlder.Id)).Is.True();
+        Expect.AreEqual(1, previous.Count);
+        Expect.IsTrue(previous[0].Id.Equals(fromOlder.Id));
     }
 }

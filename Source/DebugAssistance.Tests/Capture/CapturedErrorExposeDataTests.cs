@@ -1,5 +1,5 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
@@ -8,8 +8,8 @@ namespace DebugAssistance.Tests.Capture;
 // save file is needed (see CustomStreamScribeSaver/CustomStreamReaderScribeLoader) — actual file
 // I/O (CaptureFileIO, GetSavedFilesList, the mod-mismatch confirmation dialog) stays a manual
 // verification item.
-[TestSuite]
-internal static class CapturedErrorExposeDataTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class CapturedErrorExposeDataTests
 {
     // Scribe's save/load lifecycle closes whatever stream it was handed; wrapping it makes the
     // underlying MemoryStream survive so it can still be read back afterwards.
@@ -127,48 +127,47 @@ internal static class CapturedErrorExposeDataTests
 
         RoundTrip(saveHarness, loadHarness);
 
-        Assert.ThatCollection(loadHarness.Errors).Has.Count(1);
+        Expect.AreEqual(1, loadHarness.Errors.Count);
         var roundTripped = loadHarness.Errors[0];
-        Assert.That(roundTripped.ErrorTypeName).Is.EqualTo(original.ErrorTypeName);
-        Assert.That(roundTripped.Message).Is.EqualTo(original.Message);
-        Assert.That(roundTripped.RawStackTrace).Is.EqualTo(original.RawStackTrace);
-        Assert.That(roundTripped.DedupeKey).Is.EqualTo(original.DedupeKey);
-        Assert.That(roundTripped.Code).Is.EqualTo(original.Code);
-        Assert.That(roundTripped.FirstSeen).Is.EqualTo(original.FirstSeen);
-        Assert.That(roundTripped.LastSeen).Is.EqualTo(original.LastSeen);
-        Assert.That(roundTripped.OccurrenceCount).Is.EqualTo(original.OccurrenceCount);
-        Assert.That(roundTripped.HarmonyRefHash).Is.EqualTo(original.HarmonyRefHash);
-        Assert.ThatCollection(roundTripped.InnerCauses).Is.Empty();
+        Expect.AreEqual(original.ErrorTypeName, roundTripped.ErrorTypeName);
+        Expect.AreEqual(original.Message, roundTripped.Message);
+        Expect.AreEqual(original.RawStackTrace, roundTripped.RawStackTrace);
+        Expect.AreEqual(original.DedupeKey, roundTripped.DedupeKey);
+        Expect.AreEqual(original.Code, roundTripped.Code);
+        Expect.AreEqual(original.FirstSeen, roundTripped.FirstSeen);
+        Expect.AreEqual(original.LastSeen, roundTripped.LastSeen);
+        Expect.AreEqual(original.OccurrenceCount, roundTripped.OccurrenceCount);
+        Expect.AreEqual(original.HarmonyRefHash, roundTripped.HarmonyRefHash);
+        Expect.IsEmpty(roundTripped.InnerCauses);
 
-        Assert.ThatCollection(roundTripped.Frames).Has.Count(1);
+        Expect.AreEqual(1, roundTripped.Frames.Count);
         var roundTrippedFrame = roundTripped.Frames[0];
-        Assert.That(roundTrippedFrame.RawText).Is.EqualTo(frame.RawText);
-        Assert.That(roundTrippedFrame.DeclaringTypeName).Is.EqualTo(frame.DeclaringTypeName!);
-        Assert.That(roundTrippedFrame.MethodName).Is.EqualTo(frame.MethodName!);
-        Assert.That(roundTrippedFrame.FileName).Is.EqualTo(frame.FileName!);
-        Assert.That(roundTrippedFrame.LineNumber).Is.EqualTo(frame.LineNumber!);
-        Assert.That(roundTrippedFrame.ColumnNumber).Is.EqualTo(frame.ColumnNumber!);
-        Assert.That(roundTrippedFrame.IlOffset).Is.EqualTo(frame.IlOffset!);
-        Assert.That(roundTrippedFrame.ResolvedModName).Is.EqualTo(frame.ResolvedModName!);
-        Assert
-            .That(roundTrippedFrame.ResolvedAssemblyShortName)
-            .Is.EqualTo(frame.ResolvedAssemblyShortName!);
+        Expect.AreEqual(frame.RawText, roundTrippedFrame.RawText);
+        Expect.AreEqual(frame.DeclaringTypeName!, roundTrippedFrame.DeclaringTypeName);
+        Expect.AreEqual(frame.MethodName!, roundTrippedFrame.MethodName);
+        Expect.AreEqual(frame.FileName!, roundTrippedFrame.FileName);
+        Expect.AreEqual(frame.LineNumber!, roundTrippedFrame.LineNumber);
+        Expect.AreEqual(frame.ColumnNumber!, roundTrippedFrame.ColumnNumber);
+        Expect.AreEqual(frame.IlOffset!, roundTrippedFrame.IlOffset);
+        Expect.AreEqual(frame.ResolvedModName!, roundTrippedFrame.ResolvedModName);
+        Expect.AreEqual(
+            frame.ResolvedAssemblyShortName!,
+            roundTrippedFrame.ResolvedAssemblyShortName
+        );
         // Never Scribed — Type/MethodBase/Assembly must not be persisted directly. Must stay
         // absent after a load.
-        Assert.That(roundTrippedFrame.Method is null).Is.True();
-        Assert.That(roundTrippedFrame.Assembly is null).Is.True();
+        Expect.IsTrue(roundTrippedFrame.Method is null);
+        Expect.IsTrue(roundTrippedFrame.Assembly is null);
 
-        Assert.ThatCollection(roundTrippedFrame.Patches).Has.Count(1);
+        Expect.AreEqual(1, roundTrippedFrame.Patches.Count);
         var roundTrippedPatch = roundTrippedFrame.Patches[0];
         var originalPatch = frame.Patches[0];
-        Assert.That(roundTrippedPatch.OwnerModId).Is.EqualTo(originalPatch.OwnerModId);
-        Assert.That(roundTrippedPatch.PatchKind).Is.EqualTo(originalPatch.PatchKind);
-        Assert
-            .That(roundTrippedPatch.DeclaringTypeName)
-            .Is.EqualTo(originalPatch.DeclaringTypeName!);
-        Assert.That(roundTrippedPatch.MethodName).Is.EqualTo(originalPatch.MethodName!);
+        Expect.AreEqual(originalPatch.OwnerModId, roundTrippedPatch.OwnerModId);
+        Expect.AreEqual(originalPatch.PatchKind, roundTrippedPatch.PatchKind);
+        Expect.AreEqual(originalPatch.DeclaringTypeName!, roundTrippedPatch.DeclaringTypeName);
+        Expect.AreEqual(originalPatch.MethodName!, roundTrippedPatch.MethodName);
         // Never Scribed, same rule as the frame's own Method/Assembly.
-        Assert.That(roundTrippedPatch.Method is null).Is.True();
+        Expect.IsTrue(roundTrippedPatch.Method is null);
     }
 
     [Test]
@@ -179,7 +178,7 @@ internal static class CapturedErrorExposeDataTests
 
         RoundTrip(saveHarness, loadHarness);
 
-        Assert.ThatCollection(loadHarness.Errors).Is.Empty();
+        Expect.IsEmpty(loadHarness.Errors);
     }
 
     [Test]
@@ -212,19 +211,20 @@ internal static class CapturedErrorExposeDataTests
 
         RoundTrip(saveHarness, loadHarness);
 
-        Assert.ThatCollection(loadHarness.Errors).Has.Count(1);
+        Expect.AreEqual(1, loadHarness.Errors.Count);
         var roundTripped = loadHarness.Errors[0];
-        Assert.That(roundTripped.DedupeKey).Is.EqualTo(original.DedupeKey);
-        Assert.ThatCollection(roundTripped.InnerCauses).Has.Count(1);
+        Expect.AreEqual(original.DedupeKey, roundTripped.DedupeKey);
+        Expect.AreEqual(1, roundTripped.InnerCauses.Count);
         var roundTrippedCause = roundTripped.InnerCauses[0];
-        Assert.That(roundTrippedCause.ErrorTypeName).Is.EqualTo(cause.ErrorTypeName);
-        Assert.That(roundTrippedCause.Message).Is.EqualTo(cause.Message);
-        Assert.That(roundTrippedCause.RawStackTrace).Is.EqualTo(cause.RawStackTrace);
-        Assert.ThatCollection(roundTrippedCause.Frames).Has.Count(1);
-        Assert.That(roundTrippedCause.Frames[0].RawText).Is.EqualTo(causeFrame.RawText);
-        Assert
-            .That(roundTrippedCause.Frames[0].DeclaringTypeName)
-            .Is.EqualTo(causeFrame.DeclaringTypeName!);
+        Expect.AreEqual(cause.ErrorTypeName, roundTrippedCause.ErrorTypeName);
+        Expect.AreEqual(cause.Message, roundTrippedCause.Message);
+        Expect.AreEqual(cause.RawStackTrace, roundTrippedCause.RawStackTrace);
+        Expect.AreEqual(1, roundTrippedCause.Frames.Count);
+        Expect.AreEqual(causeFrame.RawText, roundTrippedCause.Frames[0].RawText);
+        Expect.AreEqual(
+            causeFrame.DeclaringTypeName!,
+            roundTrippedCause.Frames[0].DeclaringTypeName
+        );
     }
 
     [Test]
@@ -242,7 +242,7 @@ internal static class CapturedErrorExposeDataTests
 
         RoundTrip(saveHarness, loadHarness);
 
-        Assert.ThatCollection(loadHarness.Errors).Has.Count(1);
-        Assert.ThatCollection(loadHarness.Errors[0].Frames).Is.Empty();
+        Expect.AreEqual(1, loadHarness.Errors.Count);
+        Expect.IsEmpty(loadHarness.Errors[0].Frames);
     }
 }

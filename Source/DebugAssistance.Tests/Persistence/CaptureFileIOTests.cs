@@ -1,5 +1,5 @@
 using DebugAssistance.Persistence;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Persistence;
 
@@ -8,18 +8,18 @@ namespace DebugAssistance.Tests.Persistence;
 // unit-testable. The IExposable round trip that Save/Load rely on
 // internally (Scribe_Collections.Look(..., LookMode.Deep)) is covered separately, against an
 // in-memory stream, by CapturedErrorExposeDataTests.
-[TestSuite]
-internal static class CaptureFileIOTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class CaptureFileIOTests
 {
     [Test]
     public static void IsValidFileNameAcceptsAnOrdinaryName() =>
-        Assert.That(CaptureFileIO.IsValidFileName("MyCapturedErrors")).Is.True();
+        Expect.IsTrue(CaptureFileIO.IsValidFileName("MyCapturedErrors"));
 
     [Test]
     public static void IsValidFileNameRejectsPathSeparators() =>
-        Assert.That(CaptureFileIO.IsValidFileName("in/valid")).Is.False();
+        Expect.IsFalse(CaptureFileIO.IsValidFileName("in/valid"));
 
     [Test]
     public static void SaveRejectsAnInvalidFileNameBeforeTouchingScribeOrDisk() =>
-        Assert.ThatFunc(() => CaptureFileIO.Save([], "in/valid")).Throw();
+        Expect.Throws<Exception>(() => CaptureFileIO.Save([], "in/valid"));
 }

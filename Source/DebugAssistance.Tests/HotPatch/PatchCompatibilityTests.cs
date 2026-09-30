@@ -1,11 +1,11 @@
 using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class PatchCompatibilityTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class PatchCompatibilityTests
 {
     private sealed class TargetFixture
     {
@@ -100,280 +100,234 @@ internal static class PatchCompatibilityTests
 
     [Test]
     public static void RejectsANonStaticCandidateRegardlessOfPatchType() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.NotStatic)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.NotStatic)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void PrefixAcceptsVoidAndBoolReturnTypes()
     {
         var target = Target(nameof(TargetFixture.StaticTarget));
 
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.VoidPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.VoidPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.BoolPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        );
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.BoolPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
+        );
     }
 
     [Test]
     public static void PrefixRejectsANonBoolNonVoidReturnType() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.IntPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.IntPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void PostfixAcceptsVoidOrAReturnTypeMatchingTheTargets()
     {
         var target = Target(nameof(TargetFixture.StaticTarget));
 
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.VoidPostfix)),
-                    OnTheFlyPatchType.Postfix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.VoidPostfix)),
+                OnTheFlyPatchType.Postfix
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.MatchingReturnPostfix)),
-                    OnTheFlyPatchType.Postfix
-                )
+        );
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.MatchingReturnPostfix)),
+                OnTheFlyPatchType.Postfix
             )
-            .Is.True();
+        );
     }
 
     [Test]
     public static void PostfixRejectsAReturnTypeThatDoesNotMatchTheTargets() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.MismatchedReturnPostfix)),
-                    OnTheFlyPatchType.Postfix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.MismatchedReturnPostfix)),
+                OnTheFlyPatchType.Postfix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void PostfixRejectsANonVoidReturnTypeWhenTheTargetItselfReturnsVoid() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.VoidTarget)),
-                    Candidate(nameof(PatchFixtureMethods.MatchingReturnPostfix)),
-                    OnTheFlyPatchType.Postfix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.VoidTarget)),
+                Candidate(nameof(PatchFixtureMethods.MatchingReturnPostfix)),
+                OnTheFlyPatchType.Postfix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ResultParameterIsAcceptedOnlyWhenTheTargetReturnsANonVoidType()
     {
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.ResultRefPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.ResultRefPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.VoidTarget)),
-                    Candidate(nameof(PatchFixtureMethods.ResultRefPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        );
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.VoidTarget)),
+                Candidate(nameof(PatchFixtureMethods.ResultRefPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
     }
 
     [Test]
     public static void InstanceParameterIsAcceptedOnlyAgainstAnInstanceTarget()
     {
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.InstanceTarget)),
-                    Candidate(nameof(PatchFixtureMethods.InstanceParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.InstanceTarget)),
+                Candidate(nameof(PatchFixtureMethods.InstanceParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.InstanceParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        );
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.InstanceParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
     }
 
     [Test]
     public static void FieldAccessParameterIsAcceptedWhenTheNamedFieldExistsOnTheTargetsDeclaringType() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.FieldAccessPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.FieldAccessPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
+        );
 
     [Test]
     public static void FieldAccessParameterIsRejectedWhenNoSuchFieldExists() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.UnknownFieldAccessPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.UnknownFieldAccessPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ParameterNamedAfterAnOriginalParameterIsAccepted() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.NamedParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.NamedParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
+        );
 
     [Test]
     public static void ParameterNamedByPositionalIndexIsAccepted() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.PositionalParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.PositionalParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
+        );
 
     [Test]
     public static void ParameterMatchingNoOriginalParameterIsRejected() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.UnknownNamedParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.UnknownNamedParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.False();
+        );
 
     [Test]
     public static void StateParameterIsAlwaysAccepted() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.VoidTarget)),
-                    Candidate(nameof(PatchFixtureMethods.StateParamPrefix)),
-                    OnTheFlyPatchType.Prefix
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.VoidTarget)),
+                Candidate(nameof(PatchFixtureMethods.StateParamPrefix)),
+                OnTheFlyPatchType.Prefix
             )
-            .Is.True();
+        );
 
     [Test]
     public static void FinalizerAcceptsAnExceptionParameterAndAnExceptionOrVoidReturnType()
     {
         var target = Target(nameof(TargetFixture.StaticTarget));
 
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.ExceptionParamFinalizer)),
-                    OnTheFlyPatchType.Finalizer
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.ExceptionParamFinalizer)),
+                OnTheFlyPatchType.Finalizer
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.ExceptionReturnFinalizer)),
-                    OnTheFlyPatchType.Finalizer
-                )
+        );
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.ExceptionReturnFinalizer)),
+                OnTheFlyPatchType.Finalizer
             )
-            .Is.True();
+        );
     }
 
     [Test]
     public static void FinalizerRejectsAReturnTypeThatIsNeitherVoidNorAnException() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.InvalidFinalizerReturn)),
-                    OnTheFlyPatchType.Finalizer
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.InvalidFinalizerReturn)),
+                OnTheFlyPatchType.Finalizer
             )
-            .Is.False();
+        );
 
     [Test]
     public static void TranspilerAcceptsTheStandardCodeInstructionShapeWithOptionalExtras()
     {
         var target = Target(nameof(TargetFixture.StaticTarget));
 
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.ValidTranspiler)),
-                    OnTheFlyPatchType.Transpiler
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.ValidTranspiler)),
+                OnTheFlyPatchType.Transpiler
             )
-            .Is.True();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.ValidTranspilerWithExtras)),
-                    OnTheFlyPatchType.Transpiler
-                )
+        );
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.ValidTranspilerWithExtras)),
+                OnTheFlyPatchType.Transpiler
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -381,83 +335,69 @@ internal static class PatchCompatibilityTests
     {
         var target = Target(nameof(TargetFixture.StaticTarget));
 
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.InvalidTranspilerReturnType)),
-                    OnTheFlyPatchType.Transpiler
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.InvalidTranspilerReturnType)),
+                OnTheFlyPatchType.Transpiler
             )
-            .Is.False();
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    target,
-                    Candidate(nameof(PatchFixtureMethods.InvalidTranspilerParam)),
-                    OnTheFlyPatchType.Transpiler
-                )
+        );
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                target,
+                Candidate(nameof(PatchFixtureMethods.InvalidTranspilerParam)),
+                OnTheFlyPatchType.Transpiler
             )
-            .Is.False();
+        );
     }
 
     [Test]
     public static void ReplaceAcceptsAnExactParameterAndReturnTypeMatch() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.ExactMatchReplacement)),
-                    OnTheFlyPatchType.Replace
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.ExactMatchReplacement)),
+                OnTheFlyPatchType.Replace
             )
-            .Is.True();
+        );
 
     [Test]
     public static void ReplaceRejectsAMismatchedParameterType() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.MismatchedParamReplacement)),
-                    OnTheFlyPatchType.Replace
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.MismatchedParamReplacement)),
+                OnTheFlyPatchType.Replace
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ReplaceRejectsAMismatchedReturnType() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.MismatchedReturnReplacement)),
-                    OnTheFlyPatchType.Replace
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.MismatchedReturnReplacement)),
+                OnTheFlyPatchType.Replace
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ReplaceRejectsMismatchedStaticness() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.StaticTarget)),
-                    Candidate(nameof(PatchFixtureMethods.NotStatic)),
-                    OnTheFlyPatchType.Replace
-                )
+        Expect.IsFalse(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.StaticTarget)),
+                Candidate(nameof(PatchFixtureMethods.NotStatic)),
+                OnTheFlyPatchType.Replace
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ReplaceAcceptsAnInstanceReplacementForAnInstanceTarget() =>
-        Assert
-            .That(
-                PatchCompatibility.IsCompatible(
-                    Target(nameof(TargetFixture.InstanceTarget)),
-                    Candidate(nameof(PatchFixtureMethods.InstanceReplacement)),
-                    OnTheFlyPatchType.Replace
-                )
+        Expect.IsTrue(
+            PatchCompatibility.IsCompatible(
+                Target(nameof(TargetFixture.InstanceTarget)),
+                Candidate(nameof(PatchFixtureMethods.InstanceReplacement)),
+                OnTheFlyPatchType.Replace
             )
-            .Is.True();
+        );
 }

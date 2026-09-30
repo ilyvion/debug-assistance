@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class LogTraceParserTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class LogTraceParserTests
 {
     [Test]
     public static void ParseExtractsErrorTypeAndMessageFromAContextuallyWrappedHeader()
@@ -16,10 +16,8 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.That(parsed.ErrorTypeName).Is.EqualTo("System.NullReferenceException");
-        Assert
-            .That(parsed.Message)
-            .Is.EqualTo("Object reference not set to an instance of an object");
+        Expect.AreEqual("System.NullReferenceException", parsed.ErrorTypeName);
+        Expect.AreEqual("Object reference not set to an instance of an object", parsed.Message);
     }
 
     // A shipped-PDB file:line, still just display metadata.
@@ -33,14 +31,12 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.ThatCollection(parsed.Frames).Has.Count(1);
+        Expect.AreEqual(1, parsed.Frames.Count);
         var frame = parsed.Frames[0];
-        Assert
-            .That(frame.DeclaringTypeName)
-            .Is.EqualTo("foo.Patch_PawnGenerator_GenerateNewPawnInternal");
-        Assert.That(frame.MethodName).Is.EqualTo("Postfix");
-        Assert.That(frame.FileName).Is.EqualTo("/foo/Harmony/Patch_PawnGenerator.cs");
-        Assert.That(frame.LineNumber!.Value).Is.EqualTo(33);
+        Expect.AreEqual("foo.Patch_PawnGenerator_GenerateNewPawnInternal", frame.DeclaringTypeName);
+        Expect.AreEqual("Postfix", frame.MethodName);
+        Expect.AreEqual("/foo/Harmony/Patch_PawnGenerator.cs", frame.FileName);
+        Expect.AreEqual(33, frame.LineNumber!.Value);
     }
 
     // Method + IL offset only, no usable file:line — the module-GUID form must not be mistaken
@@ -55,12 +51,12 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.ThatCollection(parsed.Frames).Has.Count(1);
+        Expect.AreEqual(1, parsed.Frames.Count);
         var frame = parsed.Frames[0];
-        Assert.That(frame.DeclaringTypeName).Is.EqualTo("RimWorld.PawnGroupKindWorker_Normal");
-        Assert.That(frame.MethodName).Is.EqualTo("GeneratePawns");
-        Assert.That(frame.FileName is null).Is.True();
-        Assert.That(frame.LineNumber is null).Is.True();
+        Expect.AreEqual("RimWorld.PawnGroupKindWorker_Normal", frame.DeclaringTypeName);
+        Expect.AreEqual("GeneratePawns", frame.MethodName);
+        Expect.IsTrue(frame.FileName is null);
+        Expect.IsTrue(frame.LineNumber is null);
     }
 
     // Plain .NET-style location text ("in file:line 45"), as seen when HarmonyMod's
@@ -74,12 +70,12 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.ThatCollection(parsed.Frames).Has.Count(1);
+        Expect.AreEqual(1, parsed.Frames.Count);
         var frame = parsed.Frames[0];
-        Assert.That(frame.DeclaringTypeName).Is.EqualTo("Verse.TickList");
-        Assert.That(frame.MethodName).Is.EqualTo("Tick");
-        Assert.That(frame.FileName).Is.EqualTo("C:\\Verse\\TickList.cs");
-        Assert.That(frame.LineNumber!.Value).Is.EqualTo(45);
+        Expect.AreEqual("Verse.TickList", frame.DeclaringTypeName);
+        Expect.AreEqual("Tick", frame.MethodName);
+        Expect.AreEqual("C:\\Verse\\TickList.cs", frame.FileName);
+        Expect.AreEqual(45, frame.LineNumber!.Value);
     }
 
     // The inspector falls back to displaying this when a frame has no file:line info at all.
@@ -93,8 +89,8 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.ThatCollection(parsed.Frames).Has.Count(1);
-        Assert.That(parsed.Frames[0].IlOffset!.Value).Is.EqualTo(0x2d1);
+        Expect.AreEqual(1, parsed.Frames.Count);
+        Expect.AreEqual(0x2d1, parsed.Frames[0].IlOffset!.Value);
     }
 
     [Test]
@@ -107,9 +103,9 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.ThatCollection(parsed.Frames).Has.Count(2);
-        Assert.That(parsed.Frames[0].MethodName).Is.EqualTo("Inner");
-        Assert.That(parsed.Frames[1].MethodName).Is.EqualTo("Outer");
+        Expect.AreEqual(2, parsed.Frames.Count);
+        Expect.AreEqual("Inner", parsed.Frames[0].MethodName);
+        Expect.AreEqual("Outer", parsed.Frames[1].MethodName);
     }
 
     [Test]
@@ -119,8 +115,8 @@ internal static class LogTraceParserTests
 
         var parsed = LogTraceParser.Parse(logText);
 
-        Assert.That(parsed.ErrorTypeName).Is.EqualTo("");
-        Assert.ThatCollection(parsed.Frames).Is.Empty();
+        Expect.AreEqual("", parsed.ErrorTypeName);
+        Expect.IsEmpty(parsed.Frames);
     }
 
     [Test]
@@ -132,7 +128,7 @@ internal static class LogTraceParserTests
 
         var hash = LogTraceParser.ParseHarmonyRefHash(logText);
 
-        Assert.That(hash!.Value).Is.EqualTo(0x1A2B3C4D);
+        Expect.AreEqual(0x1A2B3C4D, hash!.Value);
     }
 
     [Test]
@@ -142,7 +138,7 @@ internal static class LogTraceParserTests
             "[Ref 1A2B3C4D] Duplicate stacktrace, see ref for original"
         );
 
-        Assert.That(hash!.Value).Is.EqualTo(0x1A2B3C4D);
+        Expect.AreEqual(0x1A2B3C4D, hash!.Value);
     }
 
     [Test]
@@ -150,7 +146,7 @@ internal static class LogTraceParserTests
     {
         var hash = LogTraceParser.ParseHarmonyRefHash("System.Exception: boom");
 
-        Assert.That(hash is null).Is.True();
+        Expect.IsTrue(hash is null);
     }
 
     [Test]
@@ -158,26 +154,22 @@ internal static class LogTraceParserTests
     {
         var hash = LogTraceParser.ParseHarmonyRefHash("[Ref 1A2B3C4D5E] boom");
 
-        Assert.That(hash is null).Is.True();
+        Expect.IsTrue(hash is null);
     }
 
     [Test]
     public static void IsCollapsedDuplicateDetectsHarmonyModsPlaceholderText() =>
-        Assert
-            .That(
-                LogTraceParser.IsCollapsedDuplicate(
-                    "[Ref 1A2B3C4D] Duplicate stacktrace, see ref for original"
-                )
+        Expect.IsTrue(
+            LogTraceParser.IsCollapsedDuplicate(
+                "[Ref 1A2B3C4D] Duplicate stacktrace, see ref for original"
             )
-            .Is.True();
+        );
 
     [Test]
     public static void IsCollapsedDuplicateIsFalseForARegularStackTrace() =>
-        Assert
-            .That(
-                LogTraceParser.IsCollapsedDuplicate(
-                    "System.Exception: boom\n  at Foo.Bar () [0x00000] in <guid>:0"
-                )
+        Expect.IsFalse(
+            LogTraceParser.IsCollapsedDuplicate(
+                "System.Exception: boom\n  at Foo.Bar () [0x00000] in <guid>:0"
             )
-            .Is.False();
+        );
 }

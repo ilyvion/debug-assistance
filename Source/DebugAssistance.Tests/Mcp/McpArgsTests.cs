@@ -1,33 +1,33 @@
 using DebugAssistance.Mcp;
+using DevTools.Testing;
 using Newtonsoft.Json.Linq;
-using RimTestRedux;
 
 namespace DebugAssistance.Tests.Mcp;
 
-[TestSuite]
-internal static class McpArgsTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class McpArgsTests
 {
     private static McpArgs Args(string json) => new(JObject.Parse(json));
 
     [Test]
     public static void RequiredStringThrowsWhenMissing() =>
-        Assert.ThatFunc(() => Args("{}").RequiredString("name")).Does.Throw();
+        Expect.Throws<Exception>(() => Args("{}").RequiredString("name"));
 
     [Test]
     public static void RequiredStringThrowsWhenEmpty() =>
-        Assert.ThatFunc(() => Args("""{"name":""}""").RequiredString("name")).Does.Throw();
+        Expect.Throws<Exception>(() => Args("""{"name":""}""").RequiredString("name"));
 
     [Test]
     public static void OptionalStringTreatsNullAsMissing() =>
-        Assert.That(Args("""{"name":null}""").OptionalString("name") is null).Is.True();
+        Expect.IsTrue(Args("""{"name":null}""").OptionalString("name") is null);
 
     [Test]
     public static void OptionalIntThrowsForAString() =>
-        Assert.ThatFunc(() => Args("""{"count":"3"}""").OptionalInt("count") ?? 0).Does.Throw();
+        Expect.Throws<Exception>(() => Args("""{"count":"3"}""").OptionalInt("count"));
 
     [Test]
     public static void OptionalBoolFallsBackToTheDefault() =>
-        Assert.That(Args("{}").OptionalBool("flag", true)).Is.True();
+        Expect.IsTrue(Args("{}").OptionalBool("flag", true));
 
     [Test]
     public static void RequiredMethodReadsAMethodReference()
@@ -37,24 +37,21 @@ internal static class McpArgsTests
             )
             .RequiredMethod("target");
 
-        Assert.That(method.AssemblyFullName).Is.EqualTo("Assembly-CSharp, Version=1.0");
-        Assert.That(method.MetadataToken).Is.EqualTo(100663297);
+        Expect.AreEqual("Assembly-CSharp, Version=1.0", method.AssemblyFullName);
+        Expect.AreEqual(100663297, method.MetadataToken);
     }
 
     [Test]
     public static void RequiredMethodThrowsWithoutAMetadataToken() =>
-        Assert
-            .ThatFunc(() =>
-                Args("""{"target":{"assemblyFullName":"Assembly-CSharp"}}""")
-                    .RequiredMethod("target")
-            )
-            .Does.Throw();
+        Expect.Throws<Exception>(() =>
+            Args("""{"target":{"assemblyFullName":"Assembly-CSharp"}}""").RequiredMethod("target")
+        );
 
     [Test]
     public static void RequiredStringListReadsAnArrayOfStrings() =>
-        Assert.ThatCollection(Args("""{"ids":["a","b"]}""").RequiredStringList("ids")).Has.Count(2);
+        Expect.AreEqual(2, Args("""{"ids":["a","b"]}""").RequiredStringList("ids").Count);
 
     [Test]
     public static void RequiredStringListThrowsForMixedItems() =>
-        Assert.ThatFunc(() => Args("""{"ids":["a",1]}""").RequiredStringList("ids")).Does.Throw();
+        Expect.Throws<Exception>(() => Args("""{"ids":["a",1]}""").RequiredStringList("ids"));
 }

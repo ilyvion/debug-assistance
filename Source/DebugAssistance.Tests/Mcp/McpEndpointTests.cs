@@ -1,54 +1,38 @@
 using DebugAssistance.Mcp;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Mcp;
 
-[TestSuite]
-internal static class McpEndpointTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class McpEndpointTests
 {
     [Test]
     public static void ARequestWithoutAnOriginIsAllowed() =>
-        Assert.That(McpEndpoint.IsOriginAllowed(null, allowExternalConnections: false)).Is.True();
+        Expect.IsTrue(McpEndpoint.IsOriginAllowed(null, allowExternalConnections: false));
 
     [Test]
     public static void ALocalOriginIsAllowed()
     {
-        Assert
-            .That(
-                McpEndpoint.IsOriginAllowed(
-                    "http://localhost:5173",
-                    allowExternalConnections: false
-                )
-            )
-            .Is.True();
-        Assert
-            .That(
-                McpEndpoint.IsOriginAllowed(
-                    "http://127.0.0.1:3294",
-                    allowExternalConnections: false
-                )
-            )
-            .Is.True();
+        Expect.IsTrue(
+            McpEndpoint.IsOriginAllowed("http://localhost:5173", allowExternalConnections: false)
+        );
+        Expect.IsTrue(
+            McpEndpoint.IsOriginAllowed("http://127.0.0.1:3294", allowExternalConnections: false)
+        );
     }
 
     [Test]
     public static void AnyOtherOriginIsRejected()
     {
-        Assert
-            .That(
-                McpEndpoint.IsOriginAllowed("https://example.com", allowExternalConnections: false)
-            )
-            .Is.False();
-        Assert
-            .That(McpEndpoint.IsOriginAllowed("null", allowExternalConnections: false))
-            .Is.False();
+        Expect.IsFalse(
+            McpEndpoint.IsOriginAllowed("https://example.com", allowExternalConnections: false)
+        );
+        Expect.IsFalse(McpEndpoint.IsOriginAllowed("null", allowExternalConnections: false));
     }
 
     [Test]
     public static void AnyOriginIsAllowedWhenExternalConnectionsAre() =>
-        Assert
-            .That(
-                McpEndpoint.IsOriginAllowed("https://example.com", allowExternalConnections: true)
-            )
-            .Is.True();
+        Expect.IsTrue(
+            McpEndpoint.IsOriginAllowed("https://example.com", allowExternalConnections: true)
+        );
 }

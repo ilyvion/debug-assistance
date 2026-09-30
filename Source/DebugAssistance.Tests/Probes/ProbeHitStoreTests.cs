@@ -1,10 +1,10 @@
 using DebugAssistance.Probes;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Probes;
 
-[TestSuite]
-internal static class ProbeHitStoreTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ProbeHitStoreTests
 {
     private static CapturedProbeHit MakeHit(string trace = "trace", DateTime? timestamp = null) =>
         new("Some.Type", "Method", "Some.Type.Method()", trace, [], timestamp ?? DateTime.UtcNow);
@@ -17,7 +17,7 @@ internal static class ProbeHitStoreTests
 
         _ = store.Add(hit);
 
-        Assert.ThatCollection(store.Snapshot()).Does.Contain(hit);
+        Expect.IsTrue(store.Snapshot().Contains(hit));
     }
 
     [Test]
@@ -30,10 +30,10 @@ internal static class ProbeHitStoreTests
         var firstResult = store.Add(first);
         var secondResult = store.Add(second);
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(1);
-        Assert.That(ReferenceEquals(firstResult, secondResult)).Is.True();
-        Assert.That(firstResult.OccurrenceCount).Is.EqualTo(2);
-        Assert.That(firstResult.LastSeen).Is.EqualTo(new DateTime(2026, 1, 2));
+        Expect.AreEqual(1, store.Snapshot().Count);
+        Expect.IsTrue(ReferenceEquals(firstResult, secondResult));
+        Expect.AreEqual(2, firstResult.OccurrenceCount);
+        Expect.AreEqual(new DateTime(2026, 1, 2), firstResult.LastSeen);
     }
 
     [Test]
@@ -43,7 +43,7 @@ internal static class ProbeHitStoreTests
         _ = store.Add(MakeHit(trace: "trace one"));
         _ = store.Add(MakeHit(trace: "trace two"));
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(2);
+        Expect.AreEqual(2, store.Snapshot().Count);
     }
 
     [Test]
@@ -55,9 +55,9 @@ internal static class ProbeHitStoreTests
 
         var recorded = store.RecordOccurrence(hit.DedupeKey, new DateTime(2026, 1, 2));
 
-        Assert.That(recorded).Is.True();
-        Assert.That(hit.OccurrenceCount).Is.EqualTo(2);
-        Assert.That(hit.LastSeen).Is.EqualTo(new DateTime(2026, 1, 2));
+        Expect.IsTrue(recorded);
+        Expect.AreEqual(2, hit.OccurrenceCount);
+        Expect.AreEqual(new DateTime(2026, 1, 2), hit.LastSeen);
     }
 
     [Test]
@@ -67,7 +67,7 @@ internal static class ProbeHitStoreTests
 
         var recorded = store.RecordOccurrence("no-such-key", DateTime.UtcNow);
 
-        Assert.That(recorded).Is.False();
+        Expect.IsFalse(recorded);
     }
 
     [Test]
@@ -83,10 +83,10 @@ internal static class ProbeHitStoreTests
         _ = store.Add(newest);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(2);
-        Assert.ThatCollection(snapshot).Does.Not.Contain(oldest);
-        Assert.ThatCollection(snapshot).Does.Contain(middle);
-        Assert.ThatCollection(snapshot).Does.Contain(newest);
+        Expect.AreEqual(2, snapshot.Count);
+        Expect.IsFalse(snapshot.Contains(oldest));
+        Expect.IsTrue(snapshot.Contains(middle));
+        Expect.IsTrue(snapshot.Contains(newest));
     }
 
     [Test]
@@ -103,8 +103,8 @@ internal static class ProbeHitStoreTests
         store.Merge([loaded]);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].OccurrenceCount).Is.EqualTo(4);
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual(4, snapshot[0].OccurrenceCount);
     }
 
     [Test]
@@ -116,8 +116,8 @@ internal static class ProbeHitStoreTests
         store.Replace([MakeHit(trace: "new")]);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].RawStackTrace).Is.EqualTo("new");
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual("new", snapshot[0].RawStackTrace);
     }
 
     [Test]
@@ -130,8 +130,8 @@ internal static class ProbeHitStoreTests
 
         var removed = store.Remove(toRemove.DedupeKey);
 
-        Assert.That(removed).Is.True();
-        Assert.ThatCollection(store.Snapshot()).Has.Count(1);
+        Expect.IsTrue(removed);
+        Expect.AreEqual(1, store.Snapshot().Count);
     }
 
     [Test]
@@ -143,8 +143,8 @@ internal static class ProbeHitStoreTests
 
         var clearedCount = store.Clear();
 
-        Assert.That(clearedCount).Is.EqualTo(2);
-        Assert.ThatCollection(store.Snapshot()).Has.Count(0);
+        Expect.AreEqual(2, clearedCount);
+        Expect.AreEqual(0, store.Snapshot().Count);
     }
 
     [Test]
@@ -158,6 +158,6 @@ internal static class ProbeHitStoreTests
         _ = store.Add(first);
         _ = store.Add(second);
 
-        Assert.That(second.Code == first.Code).Is.False();
+        Expect.IsFalse(second.Code == first.Code);
     }
 }

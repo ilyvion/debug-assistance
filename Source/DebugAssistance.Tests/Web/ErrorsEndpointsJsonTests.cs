@@ -1,11 +1,11 @@
 using DebugAssistance.Capture;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class ErrorsEndpointsJsonTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ErrorsEndpointsJsonTests
 {
     private sealed class GenericDisplayNameFixture<T>
     {
@@ -40,12 +40,12 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToListEntryJson(exception);
 
-        Assert.That(dto.DedupeKey).Is.EqualTo(exception.DedupeKey);
-        Assert.That(dto.ErrorTypeName).Is.EqualTo("System.InvalidOperationException");
-        Assert.That(dto.Message).Is.EqualTo("boom");
-        Assert.That(dto.OccurrenceCount).Is.EqualTo(1);
-        Assert.That(dto.HarmonyRefHash).Is.EqualTo(0xABC);
-        Assert.That(dto.TopFrameModName).Is.EqualTo("SomeMod");
+        Expect.AreEqual(exception.DedupeKey, dto.DedupeKey);
+        Expect.AreEqual("System.InvalidOperationException", dto.ErrorTypeName);
+        Expect.AreEqual("boom", dto.Message);
+        Expect.AreEqual(1, dto.OccurrenceCount);
+        Expect.AreEqual(0xABC, dto.HarmonyRefHash);
+        Expect.AreEqual("SomeMod", dto.TopFrameModName);
     }
 
     [Test]
@@ -61,7 +61,7 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToListEntryJson(exception);
 
-        Assert.That(dto.TopFrameModName is null).Is.True();
+        Expect.IsTrue(dto.TopFrameModName is null);
     }
 
     [Test]
@@ -83,16 +83,16 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 3);
 
-        Assert.That(dto.Index).Is.EqualTo(3);
-        Assert.That(dto.DeclaringTypeName).Is.EqualTo("Some.Type");
-        Assert.That(dto.MethodName).Is.EqualTo("Method");
-        Assert.That(dto.FileName).Is.EqualTo("Some.cs");
-        Assert.That(dto.LineNumber).Is.EqualTo(42);
-        Assert.That(dto.ColumnNumber).Is.EqualTo(7);
-        Assert.That(dto.IlOffset).Is.EqualTo(0x10);
-        Assert.That(dto.ResolvedModName).Is.EqualTo("SomeMod");
-        Assert.That(dto.ResolvedAssemblyShortName).Is.EqualTo("SomeMod.dll");
-        Assert.ThatCollection(dto.Patches).Has.Count(0);
+        Expect.AreEqual(3, dto.Index);
+        Expect.AreEqual("Some.Type", dto.DeclaringTypeName);
+        Expect.AreEqual("Method", dto.MethodName);
+        Expect.AreEqual("Some.cs", dto.FileName);
+        Expect.AreEqual(42, dto.LineNumber);
+        Expect.AreEqual(7, dto.ColumnNumber);
+        Expect.AreEqual(0x10, dto.IlOffset);
+        Expect.AreEqual("SomeMod", dto.ResolvedModName);
+        Expect.AreEqual("SomeMod.dll", dto.ResolvedAssemblyShortName);
+        Expect.AreEqual(0, dto.Patches.Count);
     }
 
     [Test]
@@ -113,10 +113,10 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 0);
 
-        Assert.ThatCollection(dto.Patches).Has.Count(1);
-        Assert.That(dto.Patches[0].Index).Is.EqualTo(0);
-        Assert.That(dto.Patches[0].OwnerModId).Is.EqualTo("SomeMod");
-        Assert.That(dto.Patches[0].PatchKind).Is.EqualTo("prefix");
+        Expect.AreEqual(1, dto.Patches.Count);
+        Expect.AreEqual(0, dto.Patches[0].Index);
+        Expect.AreEqual("SomeMod", dto.Patches[0].OwnerModId);
+        Expect.AreEqual("prefix", dto.Patches[0].PatchKind);
     }
 
     [Test]
@@ -137,15 +137,19 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 0);
 
-        Assert.That(dto.PatchTarget is not null).Is.True();
-        Assert
-            .That(dto.PatchTarget!.DeclaringTypeName)
-            .Is.EqualTo(typeof(ErrorsEndpointsJsonTests).FullName);
-        Assert
-            .That(dto.PatchTarget.MethodName)
-            .Is.EqualTo(
-                nameof(ToFrameJsonIncludesAPatchTargetWhenTheFramesMethodResolvesToALiveMethod)
-            );
+        Expect.IsTrue(dto.PatchTarget is not null);
+        if (dto.PatchTarget is null)
+        {
+            return;
+        }
+        Expect.AreEqual(
+            typeof(ErrorsEndpointsJsonTests).FullName,
+            dto.PatchTarget!.DeclaringTypeName
+        );
+        Expect.AreEqual(
+            nameof(ToFrameJsonIncludesAPatchTargetWhenTheFramesMethodResolvesToALiveMethod),
+            dto.PatchTarget.MethodName
+        );
     }
 
     // Regression coverage for the same CLR-notation problem fb408e1/CSharpTypeFormatter fixed
@@ -169,11 +173,10 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 0);
 
-        Assert
-            .That(dto.DisplayName)
-            .Is.EqualTo(
-                "DebugAssistance.Tests.Web.ErrorsEndpointsJsonTests.GenericDisplayNameFixture<string>.DoTheThing"
-            );
+        Expect.AreEqual(
+            "DebugAssistance.Tests.Web.ErrorsEndpointsJsonTests.GenericDisplayNameFixture<string>.DoTheThing",
+            dto.DisplayName
+        );
     }
 
     [Test]
@@ -189,8 +192,8 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 0);
 
-        Assert.That(dto.PatchTarget is null).Is.True();
-        Assert.That(dto.DisplayName is null).Is.True();
+        Expect.IsTrue(dto.PatchTarget is null);
+        Expect.IsTrue(dto.DisplayName is null);
     }
 
     // Mirrors FrameDecompilerTests' "not currently loaded" case: a frame loaded from a save whose
@@ -212,7 +215,7 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToFrameJson(frame, 0);
 
-        Assert.That(dto.PatchTarget is null).Is.True();
+        Expect.IsTrue(dto.PatchTarget is null);
     }
 
     [Test]
@@ -225,18 +228,18 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 2);
 
-        Assert.That(dto.Index).Is.EqualTo(2);
-        Assert.That(dto.OwnerModId).Is.EqualTo("SomeMod");
-        Assert.That(dto.PatchKind).Is.EqualTo("postfix");
-        Assert.That(dto.DeclaringTypeName).Is.EqualTo(typeof(ErrorsEndpointsJsonTests).FullName);
-        Assert
-            .That(dto.MethodName)
-            .Is.EqualTo(nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex));
-        Assert
-            .That(dto.DisplayName)
-            .Is.EqualTo(
-                $"{typeof(ErrorsEndpointsJsonTests).FullName}.{nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex)}"
-            );
+        Expect.AreEqual(2, dto.Index);
+        Expect.AreEqual("SomeMod", dto.OwnerModId);
+        Expect.AreEqual("postfix", dto.PatchKind);
+        Expect.AreEqual(typeof(ErrorsEndpointsJsonTests).FullName, dto.DeclaringTypeName);
+        Expect.AreEqual(
+            nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex),
+            dto.MethodName
+        );
+        Expect.AreEqual(
+            $"{typeof(ErrorsEndpointsJsonTests).FullName}.{nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex)}",
+            dto.DisplayName
+        );
     }
 
     // Same generic-declaring-type regression as ToFrameJsonDisplayNameRendersAGenericDeclaringTypeAsValidCSharp,
@@ -250,10 +253,9 @@ internal static class ErrorsEndpointsJsonTests
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 0);
 
-        Assert
-            .That(dto.DisplayName)
-            .Is.EqualTo(
-                "DebugAssistance.Tests.Web.ErrorsEndpointsJsonTests.GenericDisplayNameFixture<string>.DoTheThing"
-            );
+        Expect.AreEqual(
+            "DebugAssistance.Tests.Web.ErrorsEndpointsJsonTests.GenericDisplayNameFixture<string>.DoTheThing",
+            dto.DisplayName
+        );
     }
 }

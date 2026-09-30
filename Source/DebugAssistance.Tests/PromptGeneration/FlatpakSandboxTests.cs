@@ -1,24 +1,24 @@
 using DebugAssistance.PromptGeneration;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.PromptGeneration;
 
-[TestSuite]
-internal static class FlatpakSandboxTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class FlatpakSandboxTests
 {
     [Test]
     public static void LinuxWithFlatpakInfoIsSandboxed() =>
-        Assert.That(FlatpakSandbox.Detect(true, true, null)).Is.True();
+        Expect.IsTrue(FlatpakSandbox.Detect(true, true, null));
 
     [Test]
     public static void LinuxWithFlatpakIdIsSandboxed() =>
-        Assert.That(FlatpakSandbox.Detect(true, false, "com.valvesoftware.Steam")).Is.True();
+        Expect.IsTrue(FlatpakSandbox.Detect(true, false, "com.valvesoftware.Steam"));
 
     [Test]
     public static void LinuxWithoutEitherSignIsNotSandboxed() =>
-        Assert.That(FlatpakSandbox.Detect(true, false, "")).Is.False();
+        Expect.IsFalse(FlatpakSandbox.Detect(true, false, ""));
 
     [Test]
     public static void OtherPlatformsAreNeverSandboxed() =>
-        Assert.That(FlatpakSandbox.Detect(false, true, "com.valvesoftware.Steam")).Is.False();
+        Expect.IsFalse(FlatpakSandbox.Detect(false, true, "com.valvesoftware.Steam"));
 }

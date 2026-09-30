@@ -1,69 +1,63 @@
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class SavesRequestValidatorTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class SavesRequestValidatorTests
 {
     [Test]
     public static void IsValidFileNameRejectsNull() =>
-        Assert.That(SavesRequestValidator.IsValidFileName(null)).Is.False();
+        Expect.IsFalse(SavesRequestValidator.IsValidFileName(null));
 
     [Test]
     public static void IsValidFileNameRejectsPathSeparators() =>
-        Assert.That(SavesRequestValidator.IsValidFileName("in/valid")).Is.False();
+        Expect.IsFalse(SavesRequestValidator.IsValidFileName("in/valid"));
 
     [Test]
     public static void IsValidFileNameAcceptsAnOrdinaryName() =>
-        Assert.That(SavesRequestValidator.IsValidFileName("MyCapturedErrors")).Is.True();
+        Expect.IsTrue(SavesRequestValidator.IsValidFileName("MyCapturedErrors"));
 
     [Test]
     public static void ConflictsWithExistingSaveIsFalseWhenOverwriteIsRequested() =>
-        Assert
-            .That(
-                SavesRequestValidator.ConflictsWithExistingSave(
-                    overwrite: true,
-                    existingFileExists: true
-                )
+        Expect.IsFalse(
+            SavesRequestValidator.ConflictsWithExistingSave(
+                overwrite: true,
+                existingFileExists: true
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ConflictsWithExistingSaveIsFalseWhenNoFileExistsYet() =>
-        Assert
-            .That(
-                SavesRequestValidator.ConflictsWithExistingSave(
-                    overwrite: false,
-                    existingFileExists: false
-                )
+        Expect.IsFalse(
+            SavesRequestValidator.ConflictsWithExistingSave(
+                overwrite: false,
+                existingFileExists: false
             )
-            .Is.False();
+        );
 
     [Test]
     public static void ConflictsWithExistingSaveIsTrueWhenNotOverwritingAndTheFileAlreadyExists() =>
-        Assert
-            .That(
-                SavesRequestValidator.ConflictsWithExistingSave(
-                    overwrite: false,
-                    existingFileExists: true
-                )
+        Expect.IsTrue(
+            SavesRequestValidator.ConflictsWithExistingSave(
+                overwrite: false,
+                existingFileExists: true
             )
-            .Is.True();
+        );
 
     [Test]
     public static void IsValidLoadModeAcceptsMergeAndReplace()
     {
-        Assert.That(SavesRequestValidator.IsValidLoadMode("merge")).Is.True();
-        Assert.That(SavesRequestValidator.IsValidLoadMode("replace")).Is.True();
+        Expect.IsTrue(SavesRequestValidator.IsValidLoadMode("merge"));
+        Expect.IsTrue(SavesRequestValidator.IsValidLoadMode("replace"));
     }
 
     [Test]
     public static void IsValidLoadModeRejectsAnythingElse()
     {
-        Assert.That(SavesRequestValidator.IsValidLoadMode(null)).Is.False();
-        Assert.That(SavesRequestValidator.IsValidLoadMode("")).Is.False();
-        Assert.That(SavesRequestValidator.IsValidLoadMode("Merge")).Is.False();
-        Assert.That(SavesRequestValidator.IsValidLoadMode("append")).Is.False();
+        Expect.IsFalse(SavesRequestValidator.IsValidLoadMode(null));
+        Expect.IsFalse(SavesRequestValidator.IsValidLoadMode(""));
+        Expect.IsFalse(SavesRequestValidator.IsValidLoadMode("Merge"));
+        Expect.IsFalse(SavesRequestValidator.IsValidLoadMode("append"));
     }
 }

@@ -1,18 +1,18 @@
 using DebugAssistance.Web;
 using DebugAssistance.Web.Dtos;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class JsonSerializationTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class JsonSerializationTests
 {
     [Test]
     public static void SerializeJsonCamelCasesDtoPropertyNames()
     {
         var json = DebugAssistanceServerExtensions.SerializeJson(new ErrorDto { Error = "boom" });
 
-        Assert.That(json).Is.EqualTo("""{"error":"boom"}""");
+        Expect.AreEqual("""{"error":"boom"}""", json);
     }
 
     [Test]
@@ -31,8 +31,6 @@ internal static class JsonSerializationTests
             }
         );
 
-        Assert
-            .That(json)
-            .Is.EqualTo("""{"translations":{"ErrorDetail.DecompileAll":"Decompile all"}}""");
+        Expect.AreEqual("""{"translations":{"ErrorDetail.DecompileAll":"Decompile all"}}""", json);
     }
 }

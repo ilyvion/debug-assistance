@@ -1,10 +1,10 @@
 using DebugAssistance.PromptGeneration;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.PromptGeneration;
 
-[TestSuite]
-internal static class AgentInstructionsTemplateTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class AgentInstructionsTemplateTests
 {
     private static string Build(bool flatpakSandboxed) =>
         AgentInstructionsTemplate.Build(
@@ -20,11 +20,11 @@ internal static class AgentInstructionsTemplateTests
     {
         var instructions = Build(flatpakSandboxed: true);
 
-        Assert.That(instructions.Contains("## File paths", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(instructions.Contains("`ss -Hltnp 'sport = :3294'`", StringComparison.Ordinal))
-            .Is.True();
-        Assert.That(instructions.Contains("/proc/<pid>/root", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(instructions.Contains("## File paths", StringComparison.Ordinal));
+        Expect.IsTrue(
+            instructions.Contains("`ss -Hltnp 'sport = :3294'`", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(instructions.Contains("/proc/<pid>/root", StringComparison.Ordinal));
     }
 
     [Test]
@@ -32,14 +32,12 @@ internal static class AgentInstructionsTemplateTests
     {
         var instructions = Build(flatpakSandboxed: false);
 
-        Assert
-            .That(
-                instructions.Contains(
-                    "4. Ask the user to make the game run the code you want to observe",
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(
+            instructions.Contains(
+                "4. Ask the user to make the game run the code you want to observe",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -54,22 +52,18 @@ internal static class AgentInstructionsTemplateTests
             flatpakSandboxed: true
         );
 
-        Assert
-            .That(
-                withoutTask.Contains(
-                    AgentInstructionsTemplate.DebugTaskFileName,
-                    StringComparison.Ordinal
-                )
+        Expect.IsFalse(
+            withoutTask.Contains(
+                AgentInstructionsTemplate.DebugTaskFileName,
+                StringComparison.Ordinal
             )
-            .Is.False();
-        Assert
-            .That(
-                withTask.Contains(
-                    $"in `{AgentInstructionsTemplate.DebugTaskFileName}` and in the MCP tools'",
-                    StringComparison.Ordinal
-                )
+        );
+        Expect.IsTrue(
+            withTask.Contains(
+                $"in `{AgentInstructionsTemplate.DebugTaskFileName}` and in the MCP tools'",
+                StringComparison.Ordinal
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -77,7 +71,7 @@ internal static class AgentInstructionsTemplateTests
     {
         var instructions = Build(flatpakSandboxed: false);
 
-        Assert.That(instructions.Contains("## File paths", StringComparison.Ordinal)).Is.False();
-        Assert.That(instructions.Contains("/proc/<pid>/root", StringComparison.Ordinal)).Is.False();
+        Expect.IsFalse(instructions.Contains("## File paths", StringComparison.Ordinal));
+        Expect.IsFalse(instructions.Contains("/proc/<pid>/root", StringComparison.Ordinal));
     }
 }

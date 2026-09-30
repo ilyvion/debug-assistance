@@ -1,11 +1,11 @@
 using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class LiveAssemblyLoaderTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class LiveAssemblyLoaderTests
 {
     private static string UniqueFixturePath()
     {
@@ -50,7 +50,7 @@ internal static class LiveAssemblyLoaderTests
 
         var loaded = loader.Load(path);
 
-        Assert.That(loaded.Assembly.GetType("Fixture.Marker") is not null).Is.True();
+        Expect.IsTrue(loaded.Assembly.GetType("Fixture.Marker") is not null);
     }
 
     [Test]
@@ -58,7 +58,7 @@ internal static class LiveAssemblyLoaderTests
     {
         var loader = new LiveAssemblyLoader();
 
-        Assert.That(loader.GetLoaded(UniqueFixturePath()) is null).Is.True();
+        Expect.IsTrue(loader.GetLoaded(UniqueFixturePath()) is null);
     }
 
     [Test]
@@ -70,9 +70,7 @@ internal static class LiveAssemblyLoaderTests
 
         var loaded = loader.Load(path);
 
-        Assert
-            .That(ReferenceEquals(loader.GetLoaded(path)!.Value.Assembly, loaded.Assembly))
-            .Is.True();
+        Expect.IsTrue(ReferenceEquals(loader.GetLoaded(path)!.Value.Assembly, loaded.Assembly));
     }
 
     // Assembly.Load(byte[]) (unlike LoadFrom) never memory-maps or locks the file it read from —
@@ -86,9 +84,7 @@ internal static class LiveAssemblyLoaderTests
         var loader = new LiveAssemblyLoader();
         _ = loader.Load(path);
 
-        Assert
-            .ThatFunc(() => File.WriteAllBytes(path, BuildFixtureBytes("Fixture.Overwritten")))
-            .Does.Not.Throw();
+        File.WriteAllBytes(path, BuildFixtureBytes("Fixture.Overwritten"));
     }
 
     [Test]
@@ -102,9 +98,9 @@ internal static class LiveAssemblyLoaderTests
 
         var second = loader.Load(path);
 
-        Assert.That(ReferenceEquals(second.Assembly, first.Assembly)).Is.False();
-        Assert.That(second.Assembly.GetType("Fixture.Second") is not null).Is.True();
-        Assert.That(second.Generation).Is.GreaterThan(first.Generation);
+        Expect.IsFalse(ReferenceEquals(second.Assembly, first.Assembly));
+        Expect.IsTrue(second.Assembly.GetType("Fixture.Second") is not null);
+        Expect.GreaterThan(second.Generation, first.Generation);
     }
 
     // The generation counter disambiguates reloads of the *same* path in the active-patch list
@@ -125,9 +121,9 @@ internal static class LiveAssemblyLoaderTests
         File.WriteAllBytes(pathA, BuildFixtureBytes("Fixture.A2"));
         var a2 = loader.Load(pathA);
 
-        Assert.That(a1.Generation).Is.EqualTo(1);
-        Assert.That(b1.Generation).Is.EqualTo(1);
-        Assert.That(a2.Generation).Is.EqualTo(2);
+        Expect.AreEqual(1, a1.Generation);
+        Expect.AreEqual(1, b1.Generation);
+        Expect.AreEqual(2, a2.Generation);
     }
 
     [Test]
@@ -143,13 +139,13 @@ internal static class LiveAssemblyLoaderTests
 
         var all = loader.GetAllLoaded();
 
-        Assert.ThatCollection(all).Has.Count(2);
-        Assert
-            .That(all.Any(entry => entry.Path == pathA && entry.Loaded.Generation == a.Generation))
-            .Is.True();
-        Assert
-            .That(all.Any(entry => entry.Path == pathB && entry.Loaded.Generation == b.Generation))
-            .Is.True();
+        Expect.AreEqual(2, all.Count);
+        Expect.IsTrue(
+            all.Any(entry => entry.Path == pathA && entry.Loaded.Generation == a.Generation)
+        );
+        Expect.IsTrue(
+            all.Any(entry => entry.Path == pathB && entry.Loaded.Generation == b.Generation)
+        );
     }
 
     // Reloading a path overwrites GetAllLoaded's entry for it with the new generation rather than
@@ -167,8 +163,8 @@ internal static class LiveAssemblyLoaderTests
 
         var all = loader.GetAllLoaded();
 
-        Assert.ThatCollection(all).Has.Count(1);
-        Assert.That(all[0].Loaded.Generation).Is.EqualTo(second.Generation);
+        Expect.AreEqual(1, all.Count);
+        Expect.AreEqual(second.Generation, all[0].Loaded.Generation);
     }
 
     [Test]
@@ -176,7 +172,7 @@ internal static class LiveAssemblyLoaderTests
     {
         var loader = new LiveAssemblyLoader();
 
-        Assert.That(loader.GetPathForAssembly(typeof(object).Assembly) is null).Is.True();
+        Expect.IsTrue(loader.GetPathForAssembly(typeof(object).Assembly) is null);
     }
 
     [Test]
@@ -187,7 +183,7 @@ internal static class LiveAssemblyLoaderTests
         var loader = new LiveAssemblyLoader();
         var loaded = loader.Load(path);
 
-        Assert.That(loader.GetPathForAssembly(loaded.Assembly)).Is.EqualTo(path);
+        Expect.AreEqual(path, loader.GetPathForAssembly(loaded.Assembly));
     }
 
     // A CapturedPatchFrame built before a reload can still hold a live MethodBase against the
@@ -205,8 +201,8 @@ internal static class LiveAssemblyLoaderTests
         File.WriteAllBytes(path, BuildFixtureBytes("Fixture.Second"));
         var second = loader.Load(path);
 
-        Assert.That(loader.GetPathForAssembly(first.Assembly)).Is.EqualTo(path);
-        Assert.That(loader.GetPathForAssembly(second.Assembly)).Is.EqualTo(path);
+        Expect.AreEqual(path, loader.GetPathForAssembly(first.Assembly));
+        Expect.AreEqual(path, loader.GetPathForAssembly(second.Assembly));
     }
 
     // Harmony resolves an applied patch method by module MVID + metadata token, so two
@@ -221,12 +217,10 @@ internal static class LiveAssemblyLoaderTests
         var first = loader.Load(path);
         var second = loader.Load(path);
 
-        Assert
-            .That(
-                first.Assembly.ManifestModule.ModuleVersionId
-                    == second.Assembly.ManifestModule.ModuleVersionId
-            )
-            .Is.False();
+        Expect.IsFalse(
+            first.Assembly.ManifestModule.ModuleVersionId
+                == second.Assembly.ManifestModule.ModuleVersionId
+        );
     }
 
     [Test]
@@ -239,16 +233,16 @@ internal static class LiveAssemblyLoaderTests
 
         _ = loader.Load(path);
 
-        Assert.That(before is not null && loader.GetLoadedStamp(path) == before).Is.True();
+        Expect.IsTrue(before is not null && loader.GetLoadedStamp(path) == before);
     }
 
     [Test]
     public static void GetLoadedStampReturnsNullForAPathThatWasNeverLoaded() =>
-        Assert.That(new LiveAssemblyLoader().GetLoadedStamp(UniqueFixturePath()) is null).Is.True();
+        Expect.IsTrue(new LiveAssemblyLoader().GetLoadedStamp(UniqueFixturePath()) is null);
 
     [Test]
     public static void FileStampReadReturnsNullForAMissingFile() =>
-        Assert.That(FileStamp.Read(UniqueFixturePath()) is null).Is.True();
+        Expect.IsTrue(FileStamp.Read(UniqueFixturePath()) is null);
 
     [Test]
     public static void FileStampReadReportsTheFilesSize()
@@ -256,6 +250,6 @@ internal static class LiveAssemblyLoaderTests
         var path = UniqueFixturePath();
         File.WriteAllBytes(path, new byte[42]);
 
-        Assert.That(FileStamp.Read(path)?.Length == 42).Is.True();
+        Expect.IsTrue(FileStamp.Read(path)?.Length == 42);
     }
 }

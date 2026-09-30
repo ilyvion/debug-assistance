@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class FileBrowserServiceTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class FileBrowserServiceTests
 {
     private static string CreateFixtureTree()
     {
@@ -26,13 +26,13 @@ internal static class FileBrowserServiceTests
     {
         var result = FileBrowserService.List(null, FileBrowserMode.Files, null);
 
-        Assert.That(result.CurrentPath is null).Is.True();
-        Assert.That(result.ParentPath is null).Is.True();
+        Expect.IsTrue(result.CurrentPath is null);
+        Expect.IsTrue(result.ParentPath is null);
         // This test suite only ever runs on this project's Linux dev/CI machine, which has
         // exactly one root, "/" — see FileBrowserService.PlatformRoots.
-        Assert.ThatCollection(result.Entries).Has.Count(1);
-        Assert.That(result.Entries[0].Path).Is.EqualTo("/");
-        Assert.That(result.Entries[0].IsDirectory).Is.True();
+        Expect.AreEqual(1, result.Entries.Count);
+        Expect.AreEqual("/", result.Entries[0].Path);
+        Expect.IsTrue(result.Entries[0].IsDirectory);
     }
 
     [Test]
@@ -42,15 +42,15 @@ internal static class FileBrowserServiceTests
 
         var result = FileBrowserService.List(root, FileBrowserMode.Files, null);
 
-        Assert.ThatCollection(result.Entries).Has.Count(4);
-        Assert.That(result.Entries[0].Name).Is.EqualTo("Alpha");
-        Assert.That(result.Entries[0].IsDirectory).Is.True();
-        Assert.That(result.Entries[1].Name).Is.EqualTo("Zeta");
-        Assert.That(result.Entries[1].IsDirectory).Is.True();
-        Assert.That(result.Entries[2].Name).Is.EqualTo("a.dll");
-        Assert.That(result.Entries[2].IsDirectory).Is.False();
-        Assert.That(result.Entries[3].Name).Is.EqualTo("b.txt");
-        Assert.That(result.Entries[3].IsDirectory).Is.False();
+        Expect.AreEqual(4, result.Entries.Count);
+        Expect.AreEqual("Alpha", result.Entries[0].Name);
+        Expect.IsTrue(result.Entries[0].IsDirectory);
+        Expect.AreEqual("Zeta", result.Entries[1].Name);
+        Expect.IsTrue(result.Entries[1].IsDirectory);
+        Expect.AreEqual("a.dll", result.Entries[2].Name);
+        Expect.IsFalse(result.Entries[2].IsDirectory);
+        Expect.AreEqual("b.txt", result.Entries[3].Name);
+        Expect.IsFalse(result.Entries[3].IsDirectory);
     }
 
     [Test]
@@ -60,8 +60,8 @@ internal static class FileBrowserServiceTests
 
         var result = FileBrowserService.List(root, FileBrowserMode.Directories, null);
 
-        Assert.ThatCollection(result.Entries).Has.Count(2);
-        Assert.That(result.Entries.All(entry => entry.IsDirectory)).Is.True();
+        Expect.AreEqual(2, result.Entries.Count);
+        Expect.IsTrue(result.Entries.All(entry => entry.IsDirectory));
     }
 
     [Test]
@@ -71,11 +71,12 @@ internal static class FileBrowserServiceTests
 
         var result = FileBrowserService.List(root, FileBrowserMode.Files, ".dll");
 
-        Assert.ThatCollection(result.Entries).Has.Count(3);
-        Assert
-            .That(result.Entries.Count(entry => !entry.IsDirectory && entry.Name == "a.dll"))
-            .Is.EqualTo(1);
-        Assert.That(result.Entries.Any(entry => entry.Name == "b.txt")).Is.False();
+        Expect.AreEqual(3, result.Entries.Count);
+        Expect.AreEqual(
+            1,
+            result.Entries.Count(entry => !entry.IsDirectory && entry.Name == "a.dll")
+        );
+        Expect.IsFalse(result.Entries.Any(entry => entry.Name == "b.txt"));
     }
 
     [Test]
@@ -86,12 +87,12 @@ internal static class FileBrowserServiceTests
         var result = FileBrowserService.List(root, FileBrowserMode.Files, null);
 
         var file = result.Entries.First(entry => entry.Name == "a.dll");
-        Assert.That(file.Size!.Value).Is.GreaterThan(0L);
-        Assert.That(string.IsNullOrEmpty(file.LastWriteTime)).Is.False();
+        Expect.GreaterThan(file.Size!.Value, 0L);
+        Expect.IsFalse(string.IsNullOrEmpty(file.LastWriteTime));
 
         var dir = result.Entries.First(entry => entry.Name == "Alpha");
-        Assert.That(dir.Size is null).Is.True();
-        Assert.That(dir.LastWriteTime is null).Is.True();
+        Expect.IsTrue(dir.Size is null);
+        Expect.IsTrue(dir.LastWriteTime is null);
     }
 
     [Test]
@@ -101,7 +102,7 @@ internal static class FileBrowserServiceTests
 
         var result = FileBrowserService.List(root, FileBrowserMode.Files, null);
 
-        Assert.That(result.ParentPath).Is.EqualTo(Directory.GetParent(root).FullName);
+        Expect.AreEqual(Directory.GetParent(root).FullName, result.ParentPath);
     }
 
     // Simulates browsing into a directory this mod's process lacks permission to read — a
@@ -120,8 +121,8 @@ internal static class FileBrowserServiceTests
         {
             var result = FileBrowserService.List(locked, FileBrowserMode.Files, null);
 
-            Assert.That(result.CurrentPath).Is.EqualTo(Path.GetFullPath(locked));
-            Assert.ThatCollection(result.Entries).Is.Empty();
+            Expect.AreEqual(Path.GetFullPath(locked), result.CurrentPath);
+            Expect.IsEmpty(result.Entries);
         }
         finally
         {
@@ -135,9 +136,9 @@ internal static class FileBrowserServiceTests
         var root = CreateFixtureTree();
         var missing = Path.Combine(root, "DoesNotExist");
 
-        Assert
-            .ThatFunc(() => FileBrowserService.List(missing, FileBrowserMode.Files, null))
-            .Throw();
+        _ = Expect.Throws<Exception>(() =>
+            FileBrowserService.List(missing, FileBrowserMode.Files, null)
+        );
     }
 
     // Typing (or reopening) a full file path — e.g. an assembly path already picked in a prior
@@ -151,8 +152,8 @@ internal static class FileBrowserServiceTests
 
         var result = FileBrowserService.List(file, FileBrowserMode.Files, null);
 
-        Assert.That(result.CurrentPath).Is.EqualTo(root);
-        Assert.That(result.Entries.Any(entry => entry.Name == "a.dll")).Is.True();
+        Expect.AreEqual(root, result.CurrentPath);
+        Expect.IsTrue(result.Entries.Any(entry => entry.Name == "a.dll"));
     }
 
     [Test]
@@ -161,7 +162,7 @@ internal static class FileBrowserServiceTests
         var result = FileBrowserService.List(null, FileBrowserMode.Files, null);
 
         var shortcut = result.Shortcuts.First(entry => entry.Kind == "Mods");
-        Assert.That(shortcut.Path).Is.EqualTo(GenFilePaths.ModsFolderPath);
+        Expect.AreEqual(GenFilePaths.ModsFolderPath, shortcut.Path);
     }
 
     [Test]
@@ -169,7 +170,7 @@ internal static class FileBrowserServiceTests
     {
         var result = FileBrowserService.List(null, FileBrowserMode.Files, null);
 
-        Assert.That(result.Shortcuts.All(entry => Directory.Exists(entry.Path))).Is.True();
+        Expect.IsTrue(result.Shortcuts.All(entry => Directory.Exists(entry.Path)));
     }
 
     [Test]
@@ -180,10 +181,10 @@ internal static class FileBrowserServiceTests
         var atRoot = FileBrowserService.List(null, FileBrowserMode.Files, null);
         var atSubdir = FileBrowserService.List(root, FileBrowserMode.Files, null);
 
-        Assert.ThatCollection(atSubdir.Shortcuts).Has.Count(atRoot.Shortcuts.Count);
+        Expect.AreEqual(atRoot.Shortcuts.Count, atSubdir.Shortcuts.Count);
         foreach (var shortcut in atRoot.Shortcuts)
         {
-            Assert.That(atSubdir.Shortcuts.Any(entry => entry.Kind == shortcut.Kind)).Is.True();
+            Expect.IsTrue(atSubdir.Shortcuts.Any(entry => entry.Kind == shortcut.Kind));
         }
     }
 

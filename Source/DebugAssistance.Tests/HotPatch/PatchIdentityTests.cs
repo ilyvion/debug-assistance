@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class PatchIdentityTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class PatchIdentityTests
 {
 #pragma warning disable IDE0060 // Remove unused parameter -- only the signatures matter here
     private static class Overloads
@@ -33,7 +33,7 @@ internal static class PatchIdentityTests
             PatchIdentity.MethodKey(Overload(typeof(List<string>))),
         };
 
-        Assert.That(keys.Distinct().Count()).Is.EqualTo(4);
+        Expect.AreEqual(4, keys.Distinct().Count());
     }
 
     // Type.FullName would embed "Version=..." for the generic argument; the key must not.
@@ -42,10 +42,10 @@ internal static class PatchIdentityTests
     {
         var key = PatchIdentity.MethodKey(Overload(typeof(List<string>)));
 
-        Assert.That(key.Contains("Version=", StringComparison.Ordinal)).Is.False();
-        Assert
-            .That(key.Contains("System.Collections.Generic.List<string>", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsFalse(key.Contains("Version=", StringComparison.Ordinal));
+        Expect.IsTrue(
+            key.Contains("System.Collections.Generic.List<string>", StringComparison.Ordinal)
+        );
     }
 
     [Test]
@@ -55,7 +55,7 @@ internal static class PatchIdentityTests
 
         var equivalent = PatchIdentity.FindEquivalent(typeof(Overloads).Assembly, method);
 
-        Assert.That(equivalent == method).Is.True();
+        Expect.IsTrue(equivalent == method);
     }
 
     [Test]
@@ -66,7 +66,7 @@ internal static class PatchIdentityTests
             Overload(typeof(int))
         );
 
-        Assert.That(equivalent is null).Is.True();
+        Expect.IsTrue(equivalent is null);
     }
 
     [Test]
@@ -79,7 +79,7 @@ internal static class PatchIdentityTests
         var second = PatchIdentity.Of(target, patchMethod, OnTheFlyPatchType.Prefix);
         var otherType = PatchIdentity.Of(target, patchMethod, OnTheFlyPatchType.Postfix);
 
-        Assert.That(first == second).Is.True();
-        Assert.That(first == otherType).Is.False();
+        Expect.IsTrue(first == second);
+        Expect.IsFalse(first == otherType);
     }
 }

@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class AssemblyWatcherTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class AssemblyWatcherTests
 {
     private const string Path = "/fixture/AssemblyWatcherTests.dll";
 
@@ -65,10 +65,10 @@ internal static class AssemblyWatcherTests
         using var harness = new Harness { Current = Rebuilt };
 
         harness.Poll(AssemblyWatcher.StablePollsRequired);
-        Assert.That(harness.ReloadCount).Is.EqualTo(0);
+        Expect.AreEqual(0, harness.ReloadCount);
 
         harness.Poll(1);
-        Assert.That(harness.ReloadCount).Is.EqualTo(1);
+        Expect.AreEqual(1, harness.ReloadCount);
     }
 
     [Test]
@@ -78,7 +78,7 @@ internal static class AssemblyWatcherTests
 
         harness.Poll(10);
 
-        Assert.That(harness.ReloadCount).Is.EqualTo(0);
+        Expect.AreEqual(0, harness.ReloadCount);
     }
 
     [Test]
@@ -89,10 +89,10 @@ internal static class AssemblyWatcherTests
 
         harness.Current = RebuiltAgain;
         harness.Poll(AssemblyWatcher.StablePollsRequired);
-        Assert.That(harness.ReloadCount).Is.EqualTo(0);
+        Expect.AreEqual(0, harness.ReloadCount);
 
         harness.Poll(1);
-        Assert.That(harness.ReloadCount).Is.EqualTo(1);
+        Expect.AreEqual(1, harness.ReloadCount);
     }
 
     [Test]
@@ -102,7 +102,7 @@ internal static class AssemblyWatcherTests
 
         harness.Poll(10);
 
-        Assert.That(harness.ReloadCount).Is.EqualTo(0);
+        Expect.AreEqual(0, harness.ReloadCount);
     }
 
     [Test]
@@ -113,12 +113,16 @@ internal static class AssemblyWatcherTests
         harness.Poll(AssemblyWatcher.StablePollsRequired + 1);
 
         var result = harness.Watcher.LastResult(Path);
-        Assert.That(result is not null).Is.True();
-        Assert.That(result!.Error is null).Is.True();
-        Assert.That(result.Loaded?.Generation).Is.EqualTo(2);
-        Assert.That(result.Path).Is.EqualTo(Path);
-        Assert.ThatCollection(harness.Notified).Has.Count(1);
-        Assert.That(ReferenceEquals(harness.Notified[0], result)).Is.True();
+        Expect.IsTrue(result is not null);
+        if (result is null)
+        {
+            return;
+        }
+        Expect.IsTrue(result!.Error is null);
+        Expect.AreEqual(2, result.Loaded?.Generation);
+        Expect.AreEqual(Path, result.Path);
+        Expect.AreEqual(1, harness.Notified.Count);
+        Expect.IsTrue(ReferenceEquals(harness.Notified[0], result));
     }
 
     [Test]
@@ -132,17 +136,17 @@ internal static class AssemblyWatcherTests
 
         harness.Poll(AssemblyWatcher.StablePollsRequired + 1);
         var failure = harness.Watcher.LastResult(Path);
-        Assert.That(failure?.Error).Is.EqualTo("not an assembly");
-        Assert.That(failure?.Loaded is null).Is.True();
+        Expect.AreEqual("not an assembly", failure?.Error);
+        Expect.IsTrue(failure?.Loaded is null);
 
         harness.Poll(10);
-        Assert.That(harness.ReloadCount).Is.EqualTo(1);
+        Expect.AreEqual(1, harness.ReloadCount);
 
         harness.FailWith = null;
         harness.Current = RebuiltAgain;
         harness.Poll(AssemblyWatcher.StablePollsRequired + 1);
-        Assert.That(harness.ReloadCount).Is.EqualTo(2);
-        Assert.That(harness.Watcher.LastResult(Path)?.Error is null).Is.True();
+        Expect.AreEqual(2, harness.ReloadCount);
+        Expect.IsTrue(harness.Watcher.LastResult(Path)?.Error is null);
     }
 
     [Test]
@@ -155,7 +159,7 @@ internal static class AssemblyWatcherTests
         harness.Current = RebuiltAgain;
         harness.Poll(AssemblyWatcher.StablePollsRequired + 1);
 
-        Assert.That(harness.Watcher.LastResult(Path)!.Sequence).Is.GreaterThan(first);
+        Expect.GreaterThan(harness.Watcher.LastResult(Path)!.Sequence, first);
     }
 
     [Test]
@@ -166,8 +170,8 @@ internal static class AssemblyWatcherTests
         harness.Watcher.Unwatch(Path);
         harness.Poll(10);
 
-        Assert.That(harness.Watcher.IsWatching(Path)).Is.False();
-        Assert.That(harness.ReloadCount).Is.EqualTo(0);
-        Assert.That(harness.Watcher.LastResult(Path) is null).Is.True();
+        Expect.IsFalse(harness.Watcher.IsWatching(Path));
+        Expect.AreEqual(0, harness.ReloadCount);
+        Expect.IsTrue(harness.Watcher.LastResult(Path) is null);
     }
 }

@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class CaptureStoreTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class CaptureStoreTests
 {
     private static CapturedError MakeError(
         string message = "message",
@@ -19,7 +19,7 @@ internal static class CaptureStoreTests
 
         _ = store.Add(error);
 
-        Assert.ThatCollection(store.Snapshot()).Does.Contain(error);
+        Expect.IsTrue(store.Snapshot().Contains(error));
     }
 
     [Test]
@@ -32,10 +32,10 @@ internal static class CaptureStoreTests
         var firstResult = store.Add(first);
         var secondResult = store.Add(second);
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(1);
-        Assert.That(ReferenceEquals(firstResult, secondResult)).Is.True();
-        Assert.That(firstResult.OccurrenceCount).Is.EqualTo(2);
-        Assert.That(firstResult.LastSeen).Is.EqualTo(new DateTime(2026, 1, 2));
+        Expect.AreEqual(1, store.Snapshot().Count);
+        Expect.IsTrue(ReferenceEquals(firstResult, secondResult));
+        Expect.AreEqual(2, firstResult.OccurrenceCount);
+        Expect.AreEqual(new DateTime(2026, 1, 2), firstResult.LastSeen);
     }
 
     [Test]
@@ -45,7 +45,7 @@ internal static class CaptureStoreTests
         _ = store.Add(MakeError(message: "first"));
         _ = store.Add(MakeError(message: "second"));
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(2);
+        Expect.AreEqual(2, store.Snapshot().Count);
     }
 
     [Test]
@@ -61,10 +61,10 @@ internal static class CaptureStoreTests
         _ = store.Add(newest);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(2);
-        Assert.ThatCollection(snapshot).Does.Not.Contain(oldest);
-        Assert.ThatCollection(snapshot).Does.Contain(middle);
-        Assert.ThatCollection(snapshot).Does.Contain(newest);
+        Expect.AreEqual(2, snapshot.Count);
+        Expect.IsFalse(snapshot.Contains(oldest));
+        Expect.IsTrue(snapshot.Contains(middle));
+        Expect.IsTrue(snapshot.Contains(newest));
     }
 
     [Test]
@@ -76,7 +76,7 @@ internal static class CaptureStoreTests
 
         _ = store.Add(MakeError(message: "second"));
 
-        Assert.ThatCollection(snapshot).Has.Count(1);
+        Expect.AreEqual(1, snapshot.Count);
     }
 
     [Test]
@@ -92,8 +92,8 @@ internal static class CaptureStoreTests
         Task.WaitAll(tasks);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].OccurrenceCount).Is.EqualTo(concurrentAdds);
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual(concurrentAdds, snapshot[0].OccurrenceCount);
     }
 
     [Test]
@@ -108,7 +108,7 @@ internal static class CaptureStoreTests
             .ToArray();
         Task.WaitAll(tasks);
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(concurrentAdds);
+        Expect.AreEqual(concurrentAdds, store.Snapshot().Count);
     }
 
     [Test]
@@ -119,7 +119,7 @@ internal static class CaptureStoreTests
 
         store.Merge([MakeError(message: "loaded")]);
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(2);
+        Expect.AreEqual(2, store.Snapshot().Count);
     }
 
     [Test]
@@ -136,10 +136,10 @@ internal static class CaptureStoreTests
         store.Merge([loaded]);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].OccurrenceCount).Is.EqualTo(4);
-        Assert.That(snapshot[0].FirstSeen).Is.EqualTo(new DateTime(2026, 1, 1));
-        Assert.That(snapshot[0].LastSeen).Is.EqualTo(new DateTime(2026, 1, 10));
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual(4, snapshot[0].OccurrenceCount);
+        Expect.AreEqual(new DateTime(2026, 1, 1), snapshot[0].FirstSeen);
+        Expect.AreEqual(new DateTime(2026, 1, 10), snapshot[0].LastSeen);
     }
 
     [Test]
@@ -150,7 +150,7 @@ internal static class CaptureStoreTests
 
         store.Merge([MakeError(message: "loaded-1"), MakeError(message: "loaded-2")]);
 
-        Assert.ThatCollection(store.Snapshot()).Has.Count(2);
+        Expect.AreEqual(2, store.Snapshot().Count);
     }
 
     [Test]
@@ -162,8 +162,8 @@ internal static class CaptureStoreTests
         store.Replace([MakeError(message: "new")]);
 
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].Message).Is.EqualTo("new");
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual("new", snapshot[0].Message);
     }
 
     [Test]
@@ -176,10 +176,10 @@ internal static class CaptureStoreTests
 
         var removed = store.Remove(toRemove.DedupeKey);
 
-        Assert.That(removed).Is.True();
+        Expect.IsTrue(removed);
         var snapshot = store.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.ThatCollection(snapshot).Does.Not.Contain(toRemove);
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.IsFalse(snapshot.Contains(toRemove));
     }
 
     [Test]
@@ -190,8 +190,8 @@ internal static class CaptureStoreTests
 
         var removed = store.Remove("no-such-key");
 
-        Assert.That(removed).Is.False();
-        Assert.ThatCollection(store.Snapshot()).Has.Count(1);
+        Expect.IsFalse(removed);
+        Expect.AreEqual(1, store.Snapshot().Count);
     }
 
     [Test]
@@ -203,8 +203,8 @@ internal static class CaptureStoreTests
 
         var clearedCount = store.Clear();
 
-        Assert.That(clearedCount).Is.EqualTo(2);
-        Assert.ThatCollection(store.Snapshot()).Has.Count(0);
+        Expect.AreEqual(2, clearedCount);
+        Expect.AreEqual(0, store.Snapshot().Count);
     }
 
     [Test]
@@ -214,7 +214,7 @@ internal static class CaptureStoreTests
 
         var clearedCount = store.Clear();
 
-        Assert.That(clearedCount).Is.EqualTo(0);
+        Expect.AreEqual(0, clearedCount);
     }
 
     [Test]
@@ -228,7 +228,7 @@ internal static class CaptureStoreTests
         _ = store.Add(first);
         _ = store.Add(second);
 
-        Assert.That(second.Code == first.Code).Is.False();
+        Expect.IsFalse(second.Code == first.Code);
     }
 
     [Test]
@@ -242,7 +242,7 @@ internal static class CaptureStoreTests
         _ = store.Add(first);
         store.Merge([second]);
 
-        Assert.That(second.Code == first.Code).Is.False();
+        Expect.IsFalse(second.Code == first.Code);
     }
 
     [Test]
@@ -255,6 +255,6 @@ internal static class CaptureStoreTests
         _ = store.Add(first);
         var result = store.Add(MakeError());
 
-        Assert.That(result.Code).Is.EqualTo(code);
+        Expect.AreEqual(code, result.Code);
     }
 }

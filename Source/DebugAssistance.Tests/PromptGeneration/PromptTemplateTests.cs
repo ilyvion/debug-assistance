@@ -3,12 +3,12 @@ using DebugAssistance.Capture;
 using DebugAssistance.Decompilation;
 using DebugAssistance.Probes;
 using DebugAssistance.PromptGeneration;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.PromptGeneration;
 
-[TestSuite]
-internal static class PromptTemplateTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class PromptTemplateTests
 {
     private readonly record struct Fixture(
         string AssemblyPath,
@@ -90,14 +90,10 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(exception);
 
-        Assert.That(prompt.Contains("## Error", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(prompt.Contains("System.NullReferenceException", StringComparison.Ordinal))
-            .Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.False();
-        Assert
-            .That(prompt.Contains("## What I'd like help with", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(prompt.Contains("## Error", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("System.NullReferenceException", StringComparison.Ordinal));
+        Expect.IsFalse(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## What I'd like help with", StringComparison.Ordinal));
     }
 
     [Test]
@@ -116,15 +112,13 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(exception);
 
-        Assert
-            .That(
-                prompt.Contains($"[MyMod, {assembly.GetName().Name}.dll]", StringComparison.Ordinal)
-            )
-            .Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains($"`{assembly.Location}`", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("```csharp", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains(">>> ", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(
+            prompt.Contains($"[MyMod, {assembly.GetName().Name}.dll]", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains($"`{assembly.Location}`", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("```csharp", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains(">>> ", StringComparison.Ordinal));
     }
 
     // Fallback path where FrameModResolver couldn't attribute the frame to any mod/assembly
@@ -153,17 +147,10 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(exception);
 
-        Assert
-            .That(
-                prompt.Contains(
-                    $"[{FrameModResolver.UnresolvableLabel}, ?]",
-                    StringComparison.Ordinal
-                )
-            )
-            .Is.True();
-        Assert
-            .That(prompt.Contains("Could not decompile this frame", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(
+            prompt.Contains($"[{FrameModResolver.UnresolvableLabel}, ?]", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(prompt.Contains("Could not decompile this frame", StringComparison.Ordinal));
     }
 
     // Fallback: a frame whose resolved assembly isn't currently loaded (e.g. the mod was
@@ -193,12 +180,8 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(exception);
 
-        Assert
-            .That(prompt.Contains("Could not decompile this frame", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(prompt.Contains("not currently loaded", StringComparison.OrdinalIgnoreCase))
-            .Is.True();
+        Expect.IsTrue(prompt.Contains("Could not decompile this frame", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("not currently loaded", StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]
@@ -215,12 +198,10 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(hit);
 
-        Assert.That(prompt.Contains("## Probe", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("Some.Type.Method()", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.False();
-        Assert
-            .That(prompt.Contains("## What I'd like help with", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(prompt.Contains("## Probe", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("Some.Type.Method()", StringComparison.Ordinal));
+        Expect.IsFalse(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## What I'd like help with", StringComparison.Ordinal));
     }
 
     [Test]
@@ -240,13 +221,11 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(hit);
 
-        Assert
-            .That(
-                prompt.Contains($"[MyMod, {assembly.GetName().Name}.dll]", StringComparison.Ordinal)
-            )
-            .Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("```csharp", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(
+            prompt.Contains($"[MyMod, {assembly.GetName().Name}.dll]", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("```csharp", StringComparison.Ordinal));
     }
 
     [Test]
@@ -258,9 +237,9 @@ internal static class PromptTemplateTests
 
         var lines = snippet.TrimEnd('\n').Split('\n');
         // Lines 2..8 (5 minus/plus 3 lines of context), inclusive.
-        Assert.That(lines.Length).Is.EqualTo(7);
-        Assert.That(lines[3].StartsWith(">>> ", StringComparison.Ordinal)).Is.True();
-        Assert.That(lines[3].Contains("line5", StringComparison.Ordinal)).Is.True();
+        Expect.AreEqual(7, lines.Length);
+        Expect.IsTrue(lines[3].StartsWith(">>> ", StringComparison.Ordinal));
+        Expect.IsTrue(lines[3].Contains("line5", StringComparison.Ordinal));
     }
 
     [Test]
@@ -271,8 +250,8 @@ internal static class PromptTemplateTests
         var snippet = PromptTemplate.BuildSnippet(code, 1);
 
         var lines = snippet.TrimEnd('\n').Split('\n');
-        Assert.That(lines.Length).Is.EqualTo(3);
-        Assert.That(lines[0].StartsWith(">>> ", StringComparison.Ordinal)).Is.True();
+        Expect.AreEqual(3, lines.Length);
+        Expect.IsTrue(lines[0].StartsWith(">>> ", StringComparison.Ordinal));
     }
 
     [Test]
@@ -282,8 +261,8 @@ internal static class PromptTemplateTests
 
         var snippet = PromptTemplate.BuildSnippet(code, null);
 
-        Assert.That(snippet.Contains("line1", StringComparison.Ordinal)).Is.True();
-        Assert.That(snippet.Contains(">>> ", StringComparison.Ordinal)).Is.False();
+        Expect.IsTrue(snippet.Contains("line1", StringComparison.Ordinal));
+        Expect.IsFalse(snippet.Contains(">>> ", StringComparison.Ordinal));
     }
 
     // The Hot Patch panel's debug-prompt button (only reachable once a project has actually been
@@ -309,16 +288,12 @@ internal static class PromptTemplateTests
             targetMethodDescription: null
         );
 
-        Assert.That(prompt.Contains("## Error", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("```csharp", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("## Task", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(prompt.Contains("`/dev/patches/Generated`", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(prompt.Contains("## What I'd like help with", StringComparison.Ordinal))
-            .Is.False();
+        Expect.IsTrue(prompt.Contains("## Error", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("```csharp", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## Task", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("`/dev/patches/Generated`", StringComparison.Ordinal));
+        Expect.IsFalse(prompt.Contains("## What I'd like help with", StringComparison.Ordinal));
     }
 
     [Test]
@@ -338,7 +313,7 @@ internal static class PromptTemplateTests
             "Some.Type.Method"
         );
 
-        Assert.That(prompt.Contains("`Some.Type.Method`", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(prompt.Contains("`Some.Type.Method`", StringComparison.Ordinal));
     }
 
     [Test]
@@ -358,9 +333,7 @@ internal static class PromptTemplateTests
             targetMethodDescription: null
         );
 
-        Assert
-            .That(prompt.Contains("already set up to target", StringComparison.Ordinal))
-            .Is.False();
+        Expect.IsFalse(prompt.Contains("already set up to target", StringComparison.Ordinal));
     }
 
     // The probe analogue of BuildHotPatchPromptIncludesTheReportBodyAndPointsAtTheGeneratedProject
@@ -387,16 +360,12 @@ internal static class PromptTemplateTests
             targetMethodDescription: null
         );
 
-        Assert.That(prompt.Contains("## Probe", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("## Frame details", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("```csharp", StringComparison.Ordinal)).Is.True();
-        Assert.That(prompt.Contains("## Task", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(prompt.Contains("`/dev/patches/Generated`", StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(prompt.Contains("## What I'd like help with", StringComparison.Ordinal))
-            .Is.False();
+        Expect.IsTrue(prompt.Contains("## Probe", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## Frame details", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("```csharp", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("## Task", StringComparison.Ordinal));
+        Expect.IsTrue(prompt.Contains("`/dev/patches/Generated`", StringComparison.Ordinal));
+        Expect.IsFalse(prompt.Contains("## What I'd like help with", StringComparison.Ordinal));
     }
 
     [Test]
@@ -417,7 +386,7 @@ internal static class PromptTemplateTests
             "Some.Type.Method"
         );
 
-        Assert.That(prompt.Contains("`Some.Type.Method`", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(prompt.Contains("`Some.Type.Method`", StringComparison.Ordinal));
     }
 
     [Test]
@@ -433,7 +402,7 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(error);
 
-        Assert.That(prompt.Contains($"`{error.Code}`", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(prompt.Contains($"`{error.Code}`", StringComparison.Ordinal));
     }
 
     [Test]
@@ -450,6 +419,6 @@ internal static class PromptTemplateTests
 
         var prompt = PromptTemplate.Build(hit);
 
-        Assert.That(prompt.Contains($"`{hit.Code}`", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(prompt.Contains($"`{hit.Code}`", StringComparison.Ordinal));
     }
 }

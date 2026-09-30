@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using DebugAssistance.Capture;
 using DebugAssistance.Decompilation;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Decompilation;
 
@@ -9,8 +9,8 @@ namespace DebugAssistance.Tests.Decompilation;
 // (PatchedMethodBuilder/PatchedMethodAssemblyWriter) for a genuinely patched method, rather than
 // the plain original FrameDecompiler.Decompile shows. Uses a real Harmony patch (like
 // FrameModResolverTests) since there's no way to fake a merged prefix/postfix method body.
-[TestSuite]
-internal static class PatchedMethodDecompilationTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class PatchedMethodDecompilationTests
 {
     private const string HarmonyId = "test.debugassistance.patchedmethoddecompilationtests";
 
@@ -96,12 +96,8 @@ internal static class PatchedMethodDecompilationTests
             // The merged replacement's own body calls both patch methods directly — decompiling
             // the plain original (FrameDecompiler.Decompile) would show neither, since they're
             // only present in the merged trampoline PatchedMethodBuilder reconstructs.
-            Assert
-                .That(result.Code!.Contains(nameof(CapturingPrefix), StringComparison.Ordinal))
-                .Is.True();
-            Assert
-                .That(result.Code!.Contains(nameof(NoOpPostfix), StringComparison.Ordinal))
-                .Is.True();
+            Expect.IsTrue(result.Code!.Contains(nameof(CapturingPrefix), StringComparison.Ordinal));
+            Expect.IsTrue(result.Code!.Contains(nameof(NoOpPostfix), StringComparison.Ordinal));
         }
         finally
         {
@@ -131,7 +127,7 @@ internal static class PatchedMethodDecompilationTests
 
         var result = FrameDecompiler.DecompilePatched(frame);
 
-        Assert.That(result.Succeeded).Is.False();
-        Assert.That(string.IsNullOrEmpty(result.Error)).Is.False();
+        Expect.IsFalse(result.Succeeded);
+        Expect.IsFalse(string.IsNullOrEmpty(result.Error));
     }
 }

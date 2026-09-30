@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class RawCaptureRingBufferTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class RawCaptureRingBufferTests
 {
     private static RawCapture MakeCapture(
         string errorTypeName = "System.Exception",
@@ -20,7 +20,7 @@ internal static class RawCaptureRingBufferTests
 
         buffer.Store(capture);
 
-        Assert.ThatCollection(buffer.Snapshot()).Does.Contain(capture);
+        Expect.IsTrue(buffer.Snapshot().Contains(capture));
     }
 
     [Test]
@@ -34,8 +34,8 @@ internal static class RawCaptureRingBufferTests
         buffer.Store(second);
 
         var snapshot = buffer.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(1);
-        Assert.That(snapshot[0].Timestamp).Is.EqualTo(new DateTime(2026, 1, 2));
+        Expect.AreEqual(1, snapshot.Count);
+        Expect.AreEqual(new DateTime(2026, 1, 2), snapshot[0].Timestamp);
     }
 
     [Test]
@@ -45,7 +45,7 @@ internal static class RawCaptureRingBufferTests
         buffer.Store(MakeCapture(message: "first"));
         buffer.Store(MakeCapture(message: "second"));
 
-        Assert.ThatCollection(buffer.Snapshot()).Has.Count(2);
+        Expect.AreEqual(2, buffer.Snapshot().Count);
     }
 
     [Test]
@@ -61,10 +61,10 @@ internal static class RawCaptureRingBufferTests
         buffer.Store(newest);
 
         var snapshot = buffer.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(2);
-        Assert.ThatCollection(snapshot).Does.Not.Contain(oldest);
-        Assert.ThatCollection(snapshot).Does.Contain(middle);
-        Assert.ThatCollection(snapshot).Does.Contain(newest);
+        Expect.AreEqual(2, snapshot.Count);
+        Expect.IsFalse(snapshot.Contains(oldest));
+        Expect.IsTrue(snapshot.Contains(middle));
+        Expect.IsTrue(snapshot.Contains(newest));
     }
 
     [Test]
@@ -80,8 +80,8 @@ internal static class RawCaptureRingBufferTests
         buffer.Store(MakeCapture(message: "third"));
 
         var snapshot = buffer.Snapshot();
-        Assert.ThatCollection(snapshot).Has.Count(2);
-        Assert.ThatCollection(snapshot.Select(c => c.Message)).Does.Not.Contain("first");
+        Expect.AreEqual(2, snapshot.Count);
+        Expect.IsFalse(snapshot.Select(c => c.Message).Contains("first"));
     }
 
     [Test]
@@ -93,6 +93,6 @@ internal static class RawCaptureRingBufferTests
 
         buffer.Store(MakeCapture(message: "second"));
 
-        Assert.ThatCollection(snapshot).Has.Count(1);
+        Expect.AreEqual(1, snapshot.Count);
     }
 }

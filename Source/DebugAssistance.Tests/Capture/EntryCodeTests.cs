@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class EntryCodeTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class EntryCodeTests
 {
     [Test]
     public static void GeneratedCodesHaveTheFixedLengthAndOnlyUseTheAlphabet()
@@ -13,18 +13,16 @@ internal static class EntryCodeTests
         {
             var code = EntryCode.Generate();
 
-            Assert.That(code.Length).Is.EqualTo(EntryCode.Length);
-            Assert
-                .That(code.All(c => EntryCode.Alphabet.Contains(c, StringComparison.Ordinal)))
-                .Is.True();
+            Expect.AreEqual(EntryCode.Length, code.Length);
+            Expect.IsTrue(code.All(c => EntryCode.Alphabet.Contains(c, StringComparison.Ordinal)));
         }
     }
 
     [Test]
     public static void MatchesIgnoresCaseAndSurroundingWhitespace() =>
-        Assert.That(EntryCode.Matches("K7Q2XM", " k7q2xm\n")).Is.True();
+        Expect.IsTrue(EntryCode.Matches("K7Q2XM", " k7q2xm\n"));
 
     [Test]
     public static void MatchesRejectsADifferentCode() =>
-        Assert.That(EntryCode.Matches("K7Q2XM", "K7Q2XN")).Is.False();
+        Expect.IsFalse(EntryCode.Matches("K7Q2XM", "K7Q2XN"));
 }

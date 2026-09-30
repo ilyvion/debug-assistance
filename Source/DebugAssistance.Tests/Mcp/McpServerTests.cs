@@ -1,11 +1,11 @@
 using DebugAssistance.Mcp;
+using DevTools.Testing;
 using Newtonsoft.Json.Linq;
-using RimTestRedux;
 
 namespace DebugAssistance.Tests.Mcp;
 
-[TestSuite]
-internal static class McpServerTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class McpServerTests
 {
     private static McpServer MakeServer() =>
         new(
@@ -57,12 +57,10 @@ internal static class McpServerTests
             Request("initialize", new JObject { ["protocolVersion"] = "2025-03-26" })
         );
 
-        Assert.That((string?)response["result"]!["protocolVersion"]).Is.EqualTo("2025-03-26");
-        Assert
-            .That((string?)response["result"]!["serverInfo"]!["name"])
-            .Is.EqualTo(McpServer.ServerName);
-        Assert.That(response["result"]!["capabilities"]!["tools"] is JObject).Is.True();
-        Assert.That((int)response["id"]!).Is.EqualTo(1);
+        Expect.AreEqual("2025-03-26", (string?)response["result"]!["protocolVersion"]);
+        Expect.AreEqual(McpServer.ServerName, (string?)response["result"]!["serverInfo"]!["name"]);
+        Expect.IsTrue(response["result"]!["capabilities"]!["tools"] is JObject);
+        Expect.AreEqual(1, (int)response["id"]!);
     }
 
     [Test]
@@ -72,45 +70,42 @@ internal static class McpServerTests
             Request("initialize", new JObject { ["protocolVersion"] = "1999-01-01" })
         );
 
-        Assert
-            .That((string?)response["result"]!["protocolVersion"])
-            .Is.EqualTo(McpServer.SupportedProtocolVersions[0]);
+        Expect.AreEqual(
+            McpServer.SupportedProtocolVersions[0],
+            (string?)response["result"]!["protocolVersion"]
+        );
     }
 
     [Test]
     public static void NotificationsAreNotAnswered() =>
-        Assert
-            .That(
-                MakeServer()
-                    .HandleBody("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
-                    is null
-            )
-            .Is.True();
+        Expect.IsTrue(
+            MakeServer().HandleBody("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")
+                is null
+        );
 
     [Test]
     public static void ResponsesFromTheClientAreNotAnswered() =>
-        Assert
-            .That(MakeServer().HandleBody("""{"jsonrpc":"2.0","id":7,"result":{}}""") is null)
-            .Is.True();
+        Expect.IsTrue(MakeServer().HandleBody("""{"jsonrpc":"2.0","id":7,"result":{}}""") is null);
 
     [Test]
     public static void PingIsAnsweredWithAnEmptyResult() =>
-        Assert.That(Handle(Request("ping"))["result"] is JObject { Count: 0 }).Is.True();
+        Expect.IsTrue(Handle(Request("ping"))["result"] is JObject { Count: 0 });
 
     [Test]
     public static void AnUnknownMethodIsAMethodNotFoundError() =>
-        Assert
-            .That((int)Handle(Request("resources/list"))["error"]!["code"]!)
-            .Is.EqualTo(McpServer.MethodNotFound);
+        Expect.AreEqual(
+            McpServer.MethodNotFound,
+            (int)Handle(Request("resources/list"))["error"]!["code"]!
+        );
 
     [Test]
     public static void ToolsListDescribesEveryTool()
     {
         var tools = (JArray)Handle(Request("tools/list"))["result"]!["tools"]!;
 
-        Assert.ThatCollection(tools).Has.Count(2);
-        Assert.That((string?)tools[0]["name"]).Is.EqualTo("echo");
-        Assert.That((string?)tools[0]["inputSchema"]!["type"]).Is.EqualTo("object");
+        Expect.AreEqual(2, tools.Count);
+        Expect.AreEqual("echo", (string?)tools[0]["name"]);
+        Expect.AreEqual("object", (string?)tools[0]["inputSchema"]!["type"]);
     }
 
     [Test]
@@ -118,9 +113,9 @@ internal static class McpServerTests
     {
         var result = CallTool("echo", new JObject { ["text"] = "hello" });
 
-        Assert.That((string?)result["content"]![0]!["text"]).Is.EqualTo("hello");
-        Assert.That((string?)result["content"]![0]!["type"]).Is.EqualTo("text");
-        Assert.That((bool)result["isError"]!).Is.False();
+        Expect.AreEqual("hello", (string?)result["content"]![0]!["text"]);
+        Expect.AreEqual("text", (string?)result["content"]![0]!["type"]);
+        Expect.IsFalse((bool)result["isError"]!);
     }
 
     [Test]
@@ -128,8 +123,8 @@ internal static class McpServerTests
     {
         var result = CallTool("fail", []);
 
-        Assert.That((bool)result["isError"]!).Is.True();
-        Assert.That((string?)result["content"]![0]!["text"]).Is.EqualTo("it failed");
+        Expect.IsTrue((bool)result["isError"]!);
+        Expect.AreEqual("it failed", (string?)result["content"]![0]!["text"]);
     }
 
     [Test]
@@ -137,27 +132,23 @@ internal static class McpServerTests
     {
         var result = CallTool("echo", []);
 
-        Assert.That((bool)result["isError"]!).Is.True();
+        Expect.IsTrue((bool)result["isError"]!);
     }
 
     [Test]
     public static void CallingAnUnknownToolIsAnInvalidParamsError() =>
-        Assert
-            .That(
-                (int)
-                    Handle(Request("tools/call", new JObject { ["name"] = "nope" }))["error"]![
-                        "code"
-                    ]!
-            )
-            .Is.EqualTo(McpServer.InvalidParams);
+        Expect.AreEqual(
+            McpServer.InvalidParams,
+            (int)Handle(Request("tools/call", new JObject { ["name"] = "nope" }))["error"]!["code"]!
+        );
 
     [Test]
     public static void UnparseableJsonIsAParseError()
     {
         var response = JObject.Parse(MakeServer().HandleBody("{not json")!);
 
-        Assert.That((int)response["error"]!["code"]!).Is.EqualTo(McpServer.ParseError);
-        Assert.That(response["id"]!.Type).Is.EqualTo(JTokenType.Null);
+        Expect.AreEqual(McpServer.ParseError, (int)response["error"]!["code"]!);
+        Expect.AreEqual(JTokenType.Null, response["id"]!.Type);
     }
 
     [Test]
@@ -171,7 +162,7 @@ internal static class McpServerTests
 
         var responses = JArray.Parse(MakeServer().HandleBody(body)!);
 
-        Assert.ThatCollection(responses).Has.Count(2);
-        Assert.That((int)responses[1]["id"]!).Is.EqualTo(2);
+        Expect.AreEqual(2, responses.Count);
+        Expect.AreEqual(2, (int)responses[1]["id"]!);
     }
 }

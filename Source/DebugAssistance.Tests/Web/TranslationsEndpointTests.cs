@@ -1,11 +1,11 @@
 using System.Xml.Linq;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class TranslationsEndpointTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class TranslationsEndpointTests
 {
     [Test]
     public static void ExtractKeysStripsTheDebugAssistanceFrontEndPrefix()
@@ -21,9 +21,9 @@ internal static class TranslationsEndpointTests
 
         var keys = TranslationsEndpoint.ExtractKeys(xml);
 
-        Assert.ThatCollection(keys).Has.Count(2);
-        Assert.ThatCollection(keys).Does.Contain("Common.Unresolved");
-        Assert.ThatCollection(keys).Does.Contain("App.FilterPlaceholder");
+        Expect.AreEqual(2, keys.Count);
+        Expect.IsTrue(keys.Contains("Common.Unresolved"));
+        Expect.IsTrue(keys.Contains("App.FilterPlaceholder"));
     }
 
     [Test]
@@ -42,8 +42,8 @@ internal static class TranslationsEndpointTests
 
         var keys = TranslationsEndpoint.ExtractKeys(xml);
 
-        Assert.ThatCollection(keys).Has.Count(1);
-        Assert.ThatCollection(keys).Does.Contain("Common.Unresolved");
+        Expect.AreEqual(1, keys.Count);
+        Expect.IsTrue(keys.Contains("Common.Unresolved"));
     }
 
     [Test]
@@ -53,6 +53,6 @@ internal static class TranslationsEndpointTests
 
         var keys = TranslationsEndpoint.ExtractKeys(xml);
 
-        Assert.ThatCollection(keys).Is.Empty();
+        Expect.IsEmpty(keys);
     }
 }

@@ -1,10 +1,10 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class RecentLogBufferTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class RecentLogBufferTests
 {
     private static readonly DateTime Timestamp = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -17,10 +17,10 @@ internal static class RecentLogBufferTests
 
         var entries = buffer.After(0, LogMessageType.Message, 10);
 
-        Assert.That(string.Join(",", entries.Select(e => e.Sequence))).Is.EqualTo("1,2");
-        Assert.That(entries[1].Text).Is.EqualTo("second");
-        Assert.That(entries[1].StackTrace).Is.EqualTo("trace");
-        Assert.That(buffer.LastSequence).Is.EqualTo(2L);
+        Expect.AreEqual("1,2", string.Join(",", entries.Select(e => e.Sequence)));
+        Expect.AreEqual("second", entries[1].Text);
+        Expect.AreEqual("trace", entries[1].StackTrace);
+        Expect.AreEqual(2L, buffer.LastSequence);
     }
 
     [Test]
@@ -33,7 +33,7 @@ internal static class RecentLogBufferTests
 
         var entries = buffer.After(1, LogMessageType.Message, 10);
 
-        Assert.That(string.Join(",", entries.Select(e => e.Text))).Is.EqualTo("second,third");
+        Expect.AreEqual("second,third", string.Join(",", entries.Select(e => e.Text)));
     }
 
     [Test]
@@ -46,7 +46,7 @@ internal static class RecentLogBufferTests
 
         var entries = buffer.After(0, LogMessageType.Warning, 10);
 
-        Assert.That(string.Join(",", entries.Select(e => e.Text))).Is.EqualTo("warning,error");
+        Expect.AreEqual("warning,error", string.Join(",", entries.Select(e => e.Text)));
     }
 
     [Test]
@@ -59,7 +59,7 @@ internal static class RecentLogBufferTests
 
         var entries = buffer.After(0, LogMessageType.Message, 2);
 
-        Assert.That(string.Join(",", entries.Select(e => e.Text))).Is.EqualTo("second,third");
+        Expect.AreEqual("second,third", string.Join(",", entries.Select(e => e.Text)));
     }
 
     [Test]
@@ -72,7 +72,7 @@ internal static class RecentLogBufferTests
 
         var entries = buffer.After(0, LogMessageType.Message, 10);
 
-        Assert.That(string.Join(",", entries.Select(e => e.Sequence))).Is.EqualTo("2,3");
-        Assert.That(buffer.LastSequence).Is.EqualTo(3L);
+        Expect.AreEqual("2,3", string.Join(",", entries.Select(e => e.Sequence)));
+        Expect.AreEqual(3L, buffer.LastSequence);
     }
 }

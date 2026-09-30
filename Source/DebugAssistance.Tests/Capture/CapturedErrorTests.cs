@@ -1,48 +1,46 @@
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class CapturedErrorTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class CapturedErrorTests
 {
     [Test]
     public static void ComputeDedupeKeyIsDeterministicForIdenticalInputs() =>
-        Assert
-            .That(
-                CapturedError.ComputeDedupeKey(
-                    "System.NullReferenceException",
-                    "Object reference not set",
-                    "at Foo.Bar()"
-                )
+        Expect.AreEqual(
+            CapturedError.ComputeDedupeKey(
+                "System.NullReferenceException",
+                "Object reference not set",
+                "at Foo.Bar()"
+            ),
+            CapturedError.ComputeDedupeKey(
+                "System.NullReferenceException",
+                "Object reference not set",
+                "at Foo.Bar()"
             )
-            .Is.EqualTo(
-                CapturedError.ComputeDedupeKey(
-                    "System.NullReferenceException",
-                    "Object reference not set",
-                    "at Foo.Bar()"
-                )
-            );
+        );
 
     [Test]
     public static void ComputeDedupeKeyDiffersOnErrorTypeName() =>
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.NullReferenceException", "m", "t"))
-            .Is.Not.EqualTo(
-                CapturedError.ComputeDedupeKey("System.InvalidOperationException", "m", "t")
-            );
+        Expect.AreNotEqual(
+            CapturedError.ComputeDedupeKey("System.InvalidOperationException", "m", "t"),
+            CapturedError.ComputeDedupeKey("System.NullReferenceException", "m", "t")
+        );
 
     [Test]
     public static void ComputeDedupeKeyDiffersOnMessage() =>
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.Exception", "message one", "t"))
-            .Is.Not.EqualTo(CapturedError.ComputeDedupeKey("System.Exception", "message two", "t"));
+        Expect.AreNotEqual(
+            CapturedError.ComputeDedupeKey("System.Exception", "message two", "t"),
+            CapturedError.ComputeDedupeKey("System.Exception", "message one", "t")
+        );
 
     [Test]
     public static void ComputeDedupeKeyDiffersOnRawStackTrace() =>
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.Exception", "m", "trace one"))
-            .Is.Not.EqualTo(CapturedError.ComputeDedupeKey("System.Exception", "m", "trace two"));
+        Expect.AreNotEqual(
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "trace two"),
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "trace one")
+        );
 
     [Test]
     public static void ComputeDedupeKeyDiffersOnInnerCauses()
@@ -60,23 +58,22 @@ internal static class CapturedErrorTests
             []
         );
 
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeOne]))
-            .Is.Not.EqualTo(
-                CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeTwo])
-            );
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.Exception", "m", "t"))
-            .Is.Not.EqualTo(
-                CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeOne])
-            );
+        Expect.AreNotEqual(
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeTwo]),
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeOne])
+        );
+        Expect.AreNotEqual(
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t", [causeOne]),
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t")
+        );
     }
 
     [Test]
     public static void ComputeDedupeKeyTreatsNullAndEmptyInnerCausesTheSame() =>
-        Assert
-            .That(CapturedError.ComputeDedupeKey("System.Exception", "m", "t", null))
-            .Is.EqualTo(CapturedError.ComputeDedupeKey("System.Exception", "m", "t", []));
+        Expect.AreEqual(
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t", []),
+            CapturedError.ComputeDedupeKey("System.Exception", "m", "t", null)
+        );
 
     [Test]
     public static void NewCapturedErrorHasNoInnerCausesByDefault()
@@ -89,7 +86,7 @@ internal static class CapturedErrorTests
             DateTime.UtcNow
         );
 
-        Assert.ThatCollection(exception.InnerCauses).Is.Empty();
+        Expect.IsEmpty(exception.InnerCauses);
     }
 
     [Test]
@@ -98,9 +95,9 @@ internal static class CapturedErrorTests
         var timestamp = new DateTime(2026, 1, 1);
         var exception = new CapturedError("System.Exception", "message", "trace", [], timestamp);
 
-        Assert.That(exception.OccurrenceCount).Is.EqualTo(1);
-        Assert.That(exception.FirstSeen).Is.EqualTo(timestamp);
-        Assert.That(exception.LastSeen).Is.EqualTo(timestamp);
+        Expect.AreEqual(1, exception.OccurrenceCount);
+        Expect.AreEqual(timestamp, exception.FirstSeen);
+        Expect.AreEqual(timestamp, exception.LastSeen);
     }
 
     [Test]
@@ -112,9 +109,9 @@ internal static class CapturedErrorTests
 
         exception.RecordOccurrence(second);
 
-        Assert.That(exception.OccurrenceCount).Is.EqualTo(2);
-        Assert.That(exception.FirstSeen).Is.EqualTo(first);
-        Assert.That(exception.LastSeen).Is.EqualTo(second);
+        Expect.AreEqual(2, exception.OccurrenceCount);
+        Expect.AreEqual(first, exception.FirstSeen);
+        Expect.AreEqual(second, exception.LastSeen);
     }
 
     [Test]
@@ -126,8 +123,8 @@ internal static class CapturedErrorTests
 
         exception.RecordOccurrence(earlier);
 
-        Assert.That(exception.OccurrenceCount).Is.EqualTo(2);
-        Assert.That(exception.LastSeen).Is.EqualTo(later);
+        Expect.AreEqual(2, exception.OccurrenceCount);
+        Expect.AreEqual(later, exception.LastSeen);
     }
 
     [Test]
@@ -155,9 +152,9 @@ internal static class CapturedErrorTests
 
         exception.MergeFrom(loaded);
 
-        Assert.That(exception.OccurrenceCount).Is.EqualTo(4);
-        Assert.That(exception.FirstSeen).Is.EqualTo(new DateTime(2026, 1, 1));
-        Assert.That(exception.LastSeen).Is.EqualTo(new DateTime(2026, 1, 10));
+        Expect.AreEqual(4, exception.OccurrenceCount);
+        Expect.AreEqual(new DateTime(2026, 1, 1), exception.FirstSeen);
+        Expect.AreEqual(new DateTime(2026, 1, 10), exception.LastSeen);
     }
 
     [Test]
@@ -182,7 +179,7 @@ internal static class CapturedErrorTests
         };
 
         withoutHash.MergeFrom(withHash);
-        Assert.That(withoutHash.HarmonyRefHash).Is.EqualTo(0x1234);
+        Expect.AreEqual(0x1234, withoutHash.HarmonyRefHash);
 
         var otherHash = new CapturedError(
             "System.Exception",
@@ -195,6 +192,6 @@ internal static class CapturedErrorTests
             HarmonyRefHash = 0x5678,
         };
         withHash.MergeFrom(otherHash);
-        Assert.That(withHash.HarmonyRefHash).Is.EqualTo(0x1234);
+        Expect.AreEqual(0x1234, withHash.HarmonyRefHash);
     }
 }

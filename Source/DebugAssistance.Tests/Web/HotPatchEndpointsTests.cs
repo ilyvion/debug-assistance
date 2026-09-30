@@ -7,12 +7,15 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DebugAssistance.HotPatch;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class HotPatchEndpointsTests
+// StringContent only wraps an in-memory buffer, so leaving it undisposed leaks nothing.
+#pragma warning disable CA2000
+
+[TestFixture(TestType.MainMenu)]
+internal sealed class HotPatchEndpointsTests
 {
     private readonly record struct Fixture(string AssemblyPath, string AssemblyName);
 
@@ -34,44 +37,41 @@ internal static class HotPatchEndpointsTests
     // a clean 400. Goes through a real HttpListener/HttpClient round trip since HttpListenerContext
     // has no usable public constructor to build a request against ServeApplyPatch directly.
     [Test]
-    public static void ApplyPatchReturnsBadRequestInsteadOfCrashingWhenRequiredFieldsAreMissing() =>
-        Assert
-            .ThatFunc(() =>
+    public static void ApplyPatchReturnsBadRequestInsteadOfCrashingWhenRequiredFieldsAreMissing()
+    {
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        try
+        {
+            using var client = new HttpClient();
+            var uri = new Uri($"http://localhost:{port}/api/hotpatch/apply");
+            using var response = client
+                .PostAsync(uri, new StringContent("{}", Encoding.UTF8, "application/json"))
+                .GetAwaiter()
+                .GetResult();
+
+            if (response.StatusCode != HttpStatusCode.BadRequest)
             {
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
+                throw new InvalidOperationException(
+                    $"Expected 400 Bad Request, got {(int)response.StatusCode}"
                 );
-
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
-
-                try
-                {
-                    using var client = new HttpClient();
-                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/apply");
-                    using var response = client
-                        .PostAsync(uri, new StringContent("{}", Encoding.UTF8, "application/json"))
-                        .GetAwaiter()
-                        .GetResult();
-
-                    if (response.StatusCode != HttpStatusCode.BadRequest)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected 400 Bad Request, got {(int)response.StatusCode}"
-                        );
-                    }
-                }
-                finally
-                {
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            }
+        }
+        finally
+        {
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     // Mirrors MethodBrowserTests' own fixture-building approach (Reflection.Emit +
     // AssemblyBuilderAccess.Save, then a fresh Assembly.Load(byte[]) — the same kind of Assembly
@@ -194,9 +194,13 @@ internal static class HotPatchEndpointsTests
 
         var resolved = HotPatchEndpoints.ResolveMethod(assembly, expected.MetadataToken);
 
-        Assert.That(resolved is not null).Is.True();
-        Assert.That(resolved!.Name).Is.EqualTo("DoTheThing");
-        Assert.That(resolved.DeclaringType!.FullName).Is.EqualTo("Fixture.Target");
+        Expect.IsTrue(resolved is not null);
+        if (resolved is null)
+        {
+            return;
+        }
+        Expect.AreEqual("DoTheThing", resolved!.Name);
+        Expect.AreEqual("Fixture.Target", resolved.DeclaringType!.FullName);
     }
 
     [Test]
@@ -206,12 +210,12 @@ internal static class HotPatchEndpointsTests
 
         var resolved = HotPatchEndpoints.ResolveMethod(assembly, unchecked((int)0xFFFFFFFF));
 
-        Assert.That(resolved is null).Is.True();
+        Expect.IsTrue(resolved is null);
     }
 
     [Test]
     public static void ResolveMethodReturnsNullWhenTheAssemblyItselfIsNull() =>
-        Assert.That(HotPatchEndpoints.ResolveMethod(null, 0) is null).Is.True();
+        Expect.IsTrue(HotPatchEndpoints.ResolveMethod(null, 0) is null);
 
     [Test]
     public static void ResolveAssemblyByFullNameFindsAnExactMatch()
@@ -220,7 +224,7 @@ internal static class HotPatchEndpointsTests
 
         var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(assembly.FullName);
 
-        Assert.That(resolved == assembly).Is.True();
+        Expect.IsTrue(resolved == assembly);
     }
 
     // The scenario ApplyPatchRequestDto's target resolution depends on: reloading a player's
@@ -234,48 +238,44 @@ internal static class HotPatchEndpointsTests
         var sharedName = $"DAHotPatchEndpointsReload_{Guid.NewGuid():N}";
         var first = LoadFixture(BuildFixtureAssembly(sharedName));
         var second = LoadFixture(BuildFixtureAssembly(sharedName));
-        Assert.That(first.FullName).Is.EqualTo(second.FullName);
+        Expect.AreEqual(second.FullName, first.FullName);
 
         var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(first.FullName);
 
-        Assert.That(resolved == second).Is.True();
+        Expect.IsTrue(resolved == second);
     }
 
     [Test]
     public static void ResolveAssemblyByFullNameReturnsNullWhenNothingMatches() =>
-        Assert
-            .That(
-                HotPatchEndpoints.ResolveAssemblyByFullName($"NoSuchAssembly_{Guid.NewGuid():N}")
-                    is null
-            )
-            .Is.True();
+        Expect.IsTrue(
+            HotPatchEndpoints.ResolveAssemblyByFullName($"NoSuchAssembly_{Guid.NewGuid():N}")
+                is null
+        );
 
     [Test]
     public static void TryParsePatchTypeParsesEachSupportedName()
     {
-        Assert.That(HotPatchEndpoints.TryParsePatchType("Prefix", out var prefix)).Is.True();
-        Assert.That(prefix).Is.EqualTo(OnTheFlyPatchType.Prefix);
+        Expect.IsTrue(HotPatchEndpoints.TryParsePatchType("Prefix", out var prefix));
+        Expect.AreEqual(OnTheFlyPatchType.Prefix, prefix);
 
-        Assert.That(HotPatchEndpoints.TryParsePatchType("Postfix", out var postfix)).Is.True();
-        Assert.That(postfix).Is.EqualTo(OnTheFlyPatchType.Postfix);
+        Expect.IsTrue(HotPatchEndpoints.TryParsePatchType("Postfix", out var postfix));
+        Expect.AreEqual(OnTheFlyPatchType.Postfix, postfix);
 
-        Assert
-            .That(HotPatchEndpoints.TryParsePatchType("Transpiler", out var transpiler))
-            .Is.True();
-        Assert.That(transpiler).Is.EqualTo(OnTheFlyPatchType.Transpiler);
+        Expect.IsTrue(HotPatchEndpoints.TryParsePatchType("Transpiler", out var transpiler));
+        Expect.AreEqual(OnTheFlyPatchType.Transpiler, transpiler);
 
-        Assert.That(HotPatchEndpoints.TryParsePatchType("Finalizer", out var finalizer)).Is.True();
-        Assert.That(finalizer).Is.EqualTo(OnTheFlyPatchType.Finalizer);
+        Expect.IsTrue(HotPatchEndpoints.TryParsePatchType("Finalizer", out var finalizer));
+        Expect.AreEqual(OnTheFlyPatchType.Finalizer, finalizer);
 
-        Assert.That(HotPatchEndpoints.TryParsePatchType("Replace", out var replace)).Is.True();
-        Assert.That(replace).Is.EqualTo(OnTheFlyPatchType.Replace);
+        Expect.IsTrue(HotPatchEndpoints.TryParsePatchType("Replace", out var replace));
+        Expect.AreEqual(OnTheFlyPatchType.Replace, replace);
     }
 
     [Test]
     public static void TryParsePatchTypeRejectsAnUnsupportedOrMissingValue()
     {
-        Assert.That(HotPatchEndpoints.TryParsePatchType("All", out _)).Is.False();
-        Assert.That(HotPatchEndpoints.TryParsePatchType(null, out _)).Is.False();
+        Expect.IsFalse(HotPatchEndpoints.TryParsePatchType("All", out _));
+        Expect.IsFalse(HotPatchEndpoints.TryParsePatchType(null, out _));
     }
 
     [Test]
@@ -288,13 +288,13 @@ internal static class HotPatchEndpointsTests
 
         var dto = HotPatchEndpoints.ToDto(browsed);
 
-        Assert.That(dto.AssemblyName).Is.EqualTo(assembly.GetName().Name);
-        Assert.That(dto.AssemblyFullName).Is.EqualTo(assembly.FullName);
-        Assert.That(dto.MetadataToken).Is.EqualTo(method.MetadataToken);
-        Assert.That(dto.DeclaringTypeName).Is.EqualTo("Fixture.Target");
-        Assert.That(dto.Namespace).Is.EqualTo("Fixture");
-        Assert.That(dto.MethodName).Is.EqualTo("DoTheThing");
-        Assert.That(dto.IsStatic).Is.True();
+        Expect.AreEqual(assembly.GetName().Name, dto.AssemblyName);
+        Expect.AreEqual(assembly.FullName, dto.AssemblyFullName);
+        Expect.AreEqual(method.MetadataToken, dto.MetadataToken);
+        Expect.AreEqual("Fixture.Target", dto.DeclaringTypeName);
+        Expect.AreEqual("Fixture", dto.Namespace);
+        Expect.AreEqual("DoTheThing", dto.MethodName);
+        Expect.IsTrue(dto.IsStatic);
     }
 
     // A constructor's real Method.Name is ".ctor", which the frontend's match highlighting could
@@ -310,7 +310,7 @@ internal static class HotPatchEndpointsTests
 
         var dto = HotPatchEndpoints.ToDto(browsed);
 
-        Assert.That(dto.MethodName).Is.EqualTo("Target");
+        Expect.AreEqual("Target", dto.MethodName);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -337,19 +337,22 @@ internal static class HotPatchEndpointsTests
 
         var dto = HotPatchEndpoints.ToDto(patch);
 
-        Assert.That(dto.Id).Is.EqualTo(patch.Id.ToString());
-        Assert
-            .That(dto.TargetDescription)
-            .Is.EqualTo($"{typeof(HotPatchEndpointsTests).FullName}.SomeTarget");
-        Assert
-            .That(dto.PatchMethodDescription)
-            .Is.EqualTo($"{typeof(HotPatchEndpointsTests).FullName}.SomePostfix");
-        Assert.That(dto.PatchType).Is.EqualTo("Postfix");
-        Assert.That(dto.SourceAssemblyPath).Is.EqualTo("fixture.dll");
-        Assert
-            .That(dto.SourceAssemblyName)
-            .Is.EqualTo(typeof(HotPatchEndpointsTests).Assembly.GetName().Name);
-        Assert.That(dto.SourceAssemblyGeneration).Is.EqualTo(2);
+        Expect.AreEqual(patch.Id.ToString(), dto.Id);
+        Expect.AreEqual(
+            $"{typeof(HotPatchEndpointsTests).FullName}.SomeTarget",
+            dto.TargetDescription
+        );
+        Expect.AreEqual(
+            $"{typeof(HotPatchEndpointsTests).FullName}.SomePostfix",
+            dto.PatchMethodDescription
+        );
+        Expect.AreEqual("Postfix", dto.PatchType);
+        Expect.AreEqual("fixture.dll", dto.SourceAssemblyPath);
+        Expect.AreEqual(
+            typeof(HotPatchEndpointsTests).Assembly.GetName().Name,
+            dto.SourceAssemblyName
+        );
+        Expect.AreEqual(2, dto.SourceAssemblyGeneration);
     }
 
     [Test]
@@ -366,9 +369,13 @@ internal static class HotPatchEndpointsTests
 
         var resolved = HotPatchEndpoints.ResolveCompatibilityFilter(query);
 
-        Assert.That(resolved is not null).Is.True();
-        Assert.That(resolved!.Value.Target == target).Is.True();
-        Assert.That(resolved.Value.PatchType).Is.EqualTo(OnTheFlyPatchType.Postfix);
+        Expect.IsTrue(resolved is not null);
+        if (resolved is null)
+        {
+            return;
+        }
+        Expect.IsTrue(resolved!.Value.Target == target);
+        Expect.AreEqual(OnTheFlyPatchType.Postfix, resolved.Value.PatchType);
     }
 
     [Test]
@@ -377,63 +384,55 @@ internal static class HotPatchEndpointsTests
         var assembly = LoadFixture(BuildFixtureAssembly());
         var target = assembly.GetType("Fixture.Target").GetMethod("DoTheThing");
 
-        Assert
-            .That(
-                HotPatchEndpoints.ResolveCompatibilityFilter(
-                    new NameValueCollection
-                    {
-                        ["targetMetadataToken"] = target.MetadataToken.ToString(
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["patchType"] = "Postfix",
-                    }
-                )
-                    is null
+        Expect.IsTrue(
+            HotPatchEndpoints.ResolveCompatibilityFilter(
+                new NameValueCollection
+                {
+                    ["targetMetadataToken"] = target.MetadataToken.ToString(
+                        CultureInfo.InvariantCulture
+                    ),
+                    ["patchType"] = "Postfix",
+                }
             )
-            .Is.True();
-        Assert
-            .That(
-                HotPatchEndpoints.ResolveCompatibilityFilter(
-                    new NameValueCollection
-                    {
-                        ["targetAssemblyFullName"] = assembly.FullName,
-                        ["targetMetadataToken"] = "not-a-number",
-                        ["patchType"] = "Postfix",
-                    }
-                )
-                    is null
+                is null
+        );
+        Expect.IsTrue(
+            HotPatchEndpoints.ResolveCompatibilityFilter(
+                new NameValueCollection
+                {
+                    ["targetAssemblyFullName"] = assembly.FullName,
+                    ["targetMetadataToken"] = "not-a-number",
+                    ["patchType"] = "Postfix",
+                }
             )
-            .Is.True();
-        Assert
-            .That(
-                HotPatchEndpoints.ResolveCompatibilityFilter(
-                    new NameValueCollection
-                    {
-                        ["targetAssemblyFullName"] = assembly.FullName,
-                        ["targetMetadataToken"] = target.MetadataToken.ToString(
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["patchType"] = "NotAPatchType",
-                    }
-                )
-                    is null
+                is null
+        );
+        Expect.IsTrue(
+            HotPatchEndpoints.ResolveCompatibilityFilter(
+                new NameValueCollection
+                {
+                    ["targetAssemblyFullName"] = assembly.FullName,
+                    ["targetMetadataToken"] = target.MetadataToken.ToString(
+                        CultureInfo.InvariantCulture
+                    ),
+                    ["patchType"] = "NotAPatchType",
+                }
             )
-            .Is.True();
-        Assert
-            .That(
-                HotPatchEndpoints.ResolveCompatibilityFilter(
-                    new NameValueCollection
-                    {
-                        ["targetAssemblyFullName"] = $"NoSuchAssembly_{Guid.NewGuid():N}",
-                        ["targetMetadataToken"] = target.MetadataToken.ToString(
-                            CultureInfo.InvariantCulture
-                        ),
-                        ["patchType"] = "Postfix",
-                    }
-                )
-                    is null
+                is null
+        );
+        Expect.IsTrue(
+            HotPatchEndpoints.ResolveCompatibilityFilter(
+                new NameValueCollection
+                {
+                    ["targetAssemblyFullName"] = $"NoSuchAssembly_{Guid.NewGuid():N}",
+                    ["targetMetadataToken"] = target.MetadataToken.ToString(
+                        CultureInfo.InvariantCulture
+                    ),
+                    ["patchType"] = "Postfix",
+                }
             )
-            .Is.True();
+                is null
+        );
     }
 
     [Test]
@@ -444,7 +443,7 @@ internal static class HotPatchEndpointsTests
 
         // CompatibleMethod, IncompatibleMethod, and the implicit default constructor
         // TypeBuilder.CreateType() adds since MixedType never declares one of its own.
-        Assert.That(HotPatchEndpoints.CountMethods(assembly, type, null)).Is.EqualTo(3);
+        Expect.AreEqual(3, HotPatchEndpoints.CountMethods(assembly, type, null));
     }
 
     [Test]
@@ -460,7 +459,7 @@ internal static class HotPatchEndpointsTests
             (target, OnTheFlyPatchType.Prefix)
         );
 
-        Assert.That(count).Is.EqualTo(1);
+        Expect.AreEqual(1, count);
     }
 
     // A constructor can never serve as a Prefix/Postfix/Transpiler/Finalizer, so it must never be
@@ -475,7 +474,7 @@ internal static class HotPatchEndpointsTests
         var target = type.GetMethod("CompatibleMethod");
 
         var methods = MethodBrowser.BrowseMethods(assembly, type);
-        Assert.ThatCollection(methods.Select(m => m.Method.Name)).Does.Contain(".ctor");
+        Expect.IsTrue(methods.Select(m => m.Method.Name).Contains(".ctor"));
 
         var count = HotPatchEndpoints.CountMethods(
             assembly,
@@ -483,7 +482,7 @@ internal static class HotPatchEndpointsTests
             (target, OnTheFlyPatchType.Prefix)
         );
 
-        Assert.That(count).Is.EqualTo(1);
+        Expect.AreEqual(1, count);
     }
 
     [Test]
@@ -493,15 +492,13 @@ internal static class HotPatchEndpointsTests
         var incompatibleType = assembly.GetType("Fixture.AllIncompatibleType");
         var target = assembly.GetType("Fixture.MixedType").GetMethod("CompatibleMethod");
 
-        Assert
-            .That(
-                HotPatchEndpoints.HasCompatibleMethod(
-                    assembly,
-                    incompatibleType,
-                    (target, OnTheFlyPatchType.Prefix)
-                )
+        Expect.IsFalse(
+            HotPatchEndpoints.HasCompatibleMethod(
+                assembly,
+                incompatibleType,
+                (target, OnTheFlyPatchType.Prefix)
             )
-            .Is.False();
+        );
     }
 
     [Test]
@@ -511,15 +508,13 @@ internal static class HotPatchEndpointsTests
         var mixedType = assembly.GetType("Fixture.MixedType");
         var target = mixedType.GetMethod("CompatibleMethod");
 
-        Assert
-            .That(
-                HotPatchEndpoints.HasCompatibleMethod(
-                    assembly,
-                    mixedType,
-                    (target, OnTheFlyPatchType.Prefix)
-                )
+        Expect.IsTrue(
+            HotPatchEndpoints.HasCompatibleMethod(
+                assembly,
+                mixedType,
+                (target, OnTheFlyPatchType.Prefix)
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -529,7 +524,7 @@ internal static class HotPatchEndpointsTests
 
         // MixedType and AllIncompatibleType each have a method; EmptyType has none and is never
         // counted, filter or no filter -- there's nothing on it a player could ever pick.
-        Assert.That(HotPatchEndpoints.CountCompatibleTypes(assembly, null)).Is.EqualTo(2);
+        Expect.AreEqual(2, HotPatchEndpoints.CountCompatibleTypes(assembly, null));
     }
 
     [Test]
@@ -538,7 +533,7 @@ internal static class HotPatchEndpointsTests
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
         var emptyType = assembly.GetType("Fixture.EmptyType");
 
-        Assert.That(HotPatchEndpoints.HasCompatibleMethod(assembly, emptyType, null)).Is.False();
+        Expect.IsFalse(HotPatchEndpoints.HasCompatibleMethod(assembly, emptyType, null));
     }
 
     [Test]
@@ -552,7 +547,7 @@ internal static class HotPatchEndpointsTests
             (target, OnTheFlyPatchType.Prefix)
         );
 
-        Assert.That(count).Is.EqualTo(1);
+        Expect.AreEqual(1, count);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -570,101 +565,94 @@ internal static class HotPatchEndpointsTests
     // exactly the requested id, leaves the other one active, and reports the unknown id as simply
     // not among RemovedIds instead of failing the whole request.
     [Test]
-    public static void RemoveManyRemovesOnlyTheRequestedIdsAndSkipsUnknownOnes() =>
-        Assert
-            .ThatFunc(() =>
+    public static void RemoveManyRemovesOnlyTheRequestedIdsAndSkipsUnknownOnes()
+    {
+        var target = AccessTools.Method(
+            typeof(HotPatchEndpointsTests),
+            nameof(RemoveManyEndpointTarget)
+        );
+        var patchMethod = AccessTools.Method(
+            typeof(HotPatchEndpointsTests),
+            nameof(RemoveManyEndpointPostfix)
+        );
+        var (patchToRemove, errorToRemove) = DebugAssistanceMod.HotPatchManager.Apply(
+            target,
+            patchMethod,
+            OnTheFlyPatchType.Postfix,
+            "fixture.dll",
+            1
+        );
+        var (patchToKeep, errorToKeep) = DebugAssistanceMod.HotPatchManager.Apply(
+            AccessTools.Method(typeof(HotPatchEndpointsTests), nameof(SomeTarget)),
+            AccessTools.Method(typeof(HotPatchEndpointsTests), nameof(SomePostfix)),
+            OnTheFlyPatchType.Postfix,
+            "fixture.dll",
+            1
+        );
+        if (errorToRemove is not null || errorToKeep is not null)
+        {
+            throw new InvalidOperationException(
+                $"Setup patches failed to apply: {errorToRemove} / {errorToKeep}"
+            );
+        }
+
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        try
+        {
+            using var client = new HttpClient();
+            var uri = new Uri($"http://localhost:{port}/api/hotpatch/remove-many");
+            var requestBody = $$"""{"ids":["{{patchToRemove!.Id}}","{{Guid.NewGuid()}}"]}""";
+            using var response = client
+                .PostAsync(uri, new StringContent(requestBody, Encoding.UTF8, "application/json"))
+                .GetAwaiter()
+                .GetResult();
+
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                var target = AccessTools.Method(
-                    typeof(HotPatchEndpointsTests),
-                    nameof(RemoveManyEndpointTarget)
+                throw new InvalidOperationException(
+                    $"Expected 200 OK, got {(int)response.StatusCode}"
                 );
-                var patchMethod = AccessTools.Method(
-                    typeof(HotPatchEndpointsTests),
-                    nameof(RemoveManyEndpointPostfix)
+            }
+
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (!json.Contains(patchToRemove.Id.ToString(), StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Expected removedIds to contain {patchToRemove.Id}, got: {json}"
                 );
-                var (patchToRemove, errorToRemove) = DebugAssistanceMod.HotPatchManager.Apply(
-                    target,
-                    patchMethod,
-                    OnTheFlyPatchType.Postfix,
-                    "fixture.dll",
-                    1
+            }
+
+            var stillActive = DebugAssistanceMod.HotPatchManager.ActivePatches;
+            if (stillActive.Any(p => p.Id == patchToRemove.Id))
+            {
+                throw new InvalidOperationException(
+                    "Expected the requested patch to no longer be active"
                 );
-                var (patchToKeep, errorToKeep) = DebugAssistanceMod.HotPatchManager.Apply(
-                    AccessTools.Method(typeof(HotPatchEndpointsTests), nameof(SomeTarget)),
-                    AccessTools.Method(typeof(HotPatchEndpointsTests), nameof(SomePostfix)),
-                    OnTheFlyPatchType.Postfix,
-                    "fixture.dll",
-                    1
+            }
+            if (!stillActive.Any(p => p.Id == patchToKeep!.Id))
+            {
+                throw new InvalidOperationException(
+                    "Expected the patch not named in the request to remain active"
                 );
-                if (errorToRemove is not null || errorToKeep is not null)
-                {
-                    throw new InvalidOperationException(
-                        $"Setup patches failed to apply: {errorToRemove} / {errorToKeep}"
-                    );
-                }
-
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
-                );
-
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
-
-                try
-                {
-                    using var client = new HttpClient();
-                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/remove-many");
-                    var requestBody =
-                        $$"""{"ids":["{{patchToRemove!.Id}}","{{Guid.NewGuid()}}"]}""";
-                    using var response = client
-                        .PostAsync(
-                            uri,
-                            new StringContent(requestBody, Encoding.UTF8, "application/json")
-                        )
-                        .GetAwaiter()
-                        .GetResult();
-
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected 200 OK, got {(int)response.StatusCode}"
-                        );
-                    }
-
-                    var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                    if (!json.Contains(patchToRemove.Id.ToString(), StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected removedIds to contain {patchToRemove.Id}, got: {json}"
-                        );
-                    }
-
-                    var stillActive = DebugAssistanceMod.HotPatchManager.ActivePatches;
-                    if (stillActive.Any(p => p.Id == patchToRemove.Id))
-                    {
-                        throw new InvalidOperationException(
-                            "Expected the requested patch to no longer be active"
-                        );
-                    }
-                    if (!stillActive.Any(p => p.Id == patchToKeep!.Id))
-                    {
-                        throw new InvalidOperationException(
-                            "Expected the patch not named in the request to remain active"
-                        );
-                    }
-                }
-                finally
-                {
-                    _ = DebugAssistanceMod.HotPatchManager.Remove(patchToKeep!);
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            }
+        }
+        finally
+        {
+            _ = DebugAssistanceMod.HotPatchManager.Remove(patchToKeep!);
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RemoveDiscoveredEndpointTarget() { }
@@ -675,96 +663,90 @@ internal static class HotPatchEndpointsTests
     // Removing an attribute-discovered patch by hand counts as deliberately leaving it out, so a
     // later sync load mustn't re-apply it; a hand-picked patch has no attribute to re-apply from.
     [Test]
-    public static void RemoveManyExcludesOnlyARemovedDiscoveredPatchFromLaterSyncs() =>
-        Assert
-            .ThatFunc(() =>
+    public static void RemoveManyExcludesOnlyARemovedDiscoveredPatchFromLaterSyncs()
+    {
+        var path = $"/fixture/RemoveManyExclusion_{Guid.NewGuid():N}.dll";
+        var patchMethod = AccessTools.Method(
+            typeof(HotPatchEndpointsTests),
+            nameof(RemoveManyEndpointPostfix)
+        );
+        var (discovered, discoveredError) = DebugAssistanceMod.HotPatchManager.Apply(
+            AccessTools.Method(
+                typeof(HotPatchEndpointsTests),
+                nameof(RemoveDiscoveredEndpointTarget)
+            ),
+            patchMethod,
+            OnTheFlyPatchType.Postfix,
+            path,
+            1,
+            OnTheFlyPatchOrigin.Discovered
+        );
+        var (handPicked, handPickedError) = DebugAssistanceMod.HotPatchManager.Apply(
+            AccessTools.Method(
+                typeof(HotPatchEndpointsTests),
+                nameof(RemoveHandPickedEndpointTarget)
+            ),
+            patchMethod,
+            OnTheFlyPatchType.Postfix,
+            path,
+            1,
+            OnTheFlyPatchOrigin.Manual
+        );
+        if (discoveredError is not null || handPickedError is not null)
+        {
+            throw new InvalidOperationException(
+                $"Setup patches failed to apply: {discoveredError} / {handPickedError}"
+            );
+        }
+
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        try
+        {
+            using var client = new HttpClient();
+            var uri = new Uri($"http://localhost:{port}/api/hotpatch/remove-many");
+            var requestBody = $$"""{"ids":["{{discovered!.Id}}","{{handPicked!.Id}}"]}""";
+            using var response = client
+                .PostAsync(uri, new StringContent(requestBody, Encoding.UTF8, "application/json"))
+                .GetAwaiter()
+                .GetResult();
+
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                var path = $"/fixture/RemoveManyExclusion_{Guid.NewGuid():N}.dll";
-                var patchMethod = AccessTools.Method(
-                    typeof(HotPatchEndpointsTests),
-                    nameof(RemoveManyEndpointPostfix)
+                throw new InvalidOperationException(
+                    $"Expected 200 OK, got {(int)response.StatusCode}"
                 );
-                var (discovered, discoveredError) = DebugAssistanceMod.HotPatchManager.Apply(
-                    AccessTools.Method(
-                        typeof(HotPatchEndpointsTests),
-                        nameof(RemoveDiscoveredEndpointTarget)
-                    ),
-                    patchMethod,
-                    OnTheFlyPatchType.Postfix,
-                    path,
-                    1,
-                    OnTheFlyPatchOrigin.Discovered
+            }
+
+            var exclusions = DebugAssistanceMod.DiscoveredPatchExclusions;
+            if (!exclusions.IsExcluded(path, PatchIdentity.Of(discovered)))
+            {
+                throw new InvalidOperationException(
+                    "Expected the removed discovered patch to be excluded"
                 );
-                var (handPicked, handPickedError) = DebugAssistanceMod.HotPatchManager.Apply(
-                    AccessTools.Method(
-                        typeof(HotPatchEndpointsTests),
-                        nameof(RemoveHandPickedEndpointTarget)
-                    ),
-                    patchMethod,
-                    OnTheFlyPatchType.Postfix,
-                    path,
-                    1,
-                    OnTheFlyPatchOrigin.Manual
+            }
+            if (exclusions.IsExcluded(path, PatchIdentity.Of(handPicked)))
+            {
+                throw new InvalidOperationException(
+                    "Expected the removed hand-picked patch not to be excluded"
                 );
-                if (discoveredError is not null || handPickedError is not null)
-                {
-                    throw new InvalidOperationException(
-                        $"Setup patches failed to apply: {discoveredError} / {handPickedError}"
-                    );
-                }
-
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
-                );
-
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
-
-                try
-                {
-                    using var client = new HttpClient();
-                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/remove-many");
-                    var requestBody = $$"""{"ids":["{{discovered!.Id}}","{{handPicked!.Id}}"]}""";
-                    using var response = client
-                        .PostAsync(
-                            uri,
-                            new StringContent(requestBody, Encoding.UTF8, "application/json")
-                        )
-                        .GetAwaiter()
-                        .GetResult();
-
-                    if (response.StatusCode != HttpStatusCode.OK)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected 200 OK, got {(int)response.StatusCode}"
-                        );
-                    }
-
-                    var exclusions = DebugAssistanceMod.DiscoveredPatchExclusions;
-                    if (!exclusions.IsExcluded(path, PatchIdentity.Of(discovered)))
-                    {
-                        throw new InvalidOperationException(
-                            "Expected the removed discovered patch to be excluded"
-                        );
-                    }
-                    if (exclusions.IsExcluded(path, PatchIdentity.Of(handPicked)))
-                    {
-                        throw new InvalidOperationException(
-                            "Expected the removed hand-picked patch not to be excluded"
-                        );
-                    }
-                }
-                finally
-                {
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            }
+        }
+        finally
+        {
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void SyncLoadEndpointTarget() { }
@@ -816,226 +798,210 @@ internal static class HotPatchEndpointsTests
     // The default (sync) load applies the build's attribute-declared patch on the first load, then
     // replaces it with the next generation's on a reload -- never leaving both running.
     [Test]
-    public static void SyncLoadAppliesDeclaredPatchesAndReplacesThemOnReload() =>
-        Assert
-            .ThatFunc(() =>
+    public static void SyncLoadAppliesDeclaredPatchesAndReplacesThemOnReload()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
+        _ = Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"DASyncLoad_{Guid.NewGuid():N}.dll");
+        var requestBody =
+            $$"""{"path":"{{path.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""";
+
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        string Load()
+        {
+            using var client = new HttpClient();
+            using var response = client
+                .PostAsync(
+                    new Uri($"http://localhost:{port}/api/hotpatch/assembly"),
+                    new StringContent(requestBody, Encoding.UTF8, "application/json")
+                )
+                .GetAwaiter()
+                .GetResult();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            return response.StatusCode != HttpStatusCode.OK
+                ? throw new InvalidOperationException(
+                    $"Expected 200 OK, got {(int)response.StatusCode}: {json}"
+                )
+                : json;
+        }
+
+        List<OnTheFlyPatch> ActiveFromPath()
+        {
+            return
+            [
+                .. DebugAssistanceMod.HotPatchManager.ActivePatches.Where(patch =>
+                    patch.SourceAssemblyPath == path
+                ),
+            ];
+        }
+
+        try
+        {
+            WriteAttributedPatchAssembly(path);
+            var firstJson = Load();
+            if (!Regex.IsMatch(firstJson, "\"added\":\\[\\{[^\\]]*SyncLoadEndpointTarget"))
             {
-                var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
-                _ = Directory.CreateDirectory(dir);
-                var path = Path.Combine(dir, $"DASyncLoad_{Guid.NewGuid():N}.dll");
-                var requestBody =
-                    $$"""{"path":"{{path.Replace("\\", "\\\\", StringComparison.Ordinal)}}"}""";
-
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
+                throw new InvalidOperationException(
+                    $"Expected the declared patch under added, got: {firstJson}"
                 );
+            }
+            var first = ActiveFromPath();
+            if (first.Count != 1 || first[0].Origin != OnTheFlyPatchOrigin.Discovered)
+            {
+                throw new InvalidOperationException(
+                    $"Expected exactly one discovered patch active, got {first.Count}"
+                );
+            }
 
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
-
-                string Load()
-                {
-                    using var client = new HttpClient();
-                    using var response = client
-                        .PostAsync(
-                            new Uri($"http://localhost:{port}/api/hotpatch/assembly"),
-                            new StringContent(requestBody, Encoding.UTF8, "application/json")
-                        )
-                        .GetAwaiter()
-                        .GetResult();
-                    var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                    return response.StatusCode != HttpStatusCode.OK
-                        ? throw new InvalidOperationException(
-                            $"Expected 200 OK, got {(int)response.StatusCode}: {json}"
-                        )
-                        : json;
-                }
-
-                List<OnTheFlyPatch> ActiveFromPath()
-                {
-                    return
-                    [
-                        .. DebugAssistanceMod.HotPatchManager.ActivePatches.Where(patch =>
-                            patch.SourceAssemblyPath == path
-                        ),
-                    ];
-                }
-
-                try
-                {
-                    WriteAttributedPatchAssembly(path);
-                    var firstJson = Load();
-                    if (!Regex.IsMatch(firstJson, "\"added\":\\[\\{[^\\]]*SyncLoadEndpointTarget"))
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected the declared patch under added, got: {firstJson}"
-                        );
-                    }
-                    var first = ActiveFromPath();
-                    if (first.Count != 1 || first[0].Origin != OnTheFlyPatchOrigin.Discovered)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected exactly one discovered patch active, got {first.Count}"
-                        );
-                    }
-
-                    WriteAttributedPatchAssembly(path);
-                    var secondJson = Load();
-                    if (
-                        !Regex.IsMatch(
-                            secondJson,
-                            "\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"
-                        )
-                    )
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected the declared patch under replaced, got: {secondJson}"
-                        );
-                    }
-                    var second = ActiveFromPath();
-                    if (second.Count != 1 || second[0].Id == first[0].Id)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected only the new generation's patch active, got {second.Count}"
-                        );
-                    }
-                }
-                finally
-                {
-                    _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
-                        .. ActiveFromPath().Select(patch => patch.Id),
-                    ]);
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            WriteAttributedPatchAssembly(path);
+            var secondJson = Load();
+            if (!Regex.IsMatch(secondJson, "\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"))
+            {
+                throw new InvalidOperationException(
+                    $"Expected the declared patch under replaced, got: {secondJson}"
+                );
+            }
+            var second = ActiveFromPath();
+            if (second.Count != 1 || second[0].Id == first[0].Id)
+            {
+                throw new InvalidOperationException(
+                    $"Expected only the new generation's patch active, got {second.Count}"
+                );
+            }
+        }
+        finally
+        {
+            _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
+                .. ActiveFromPath().Select(patch => patch.Id),
+            ]);
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     // Watching needs the path loaded first; once watched, a rebuild of the file is sync-reloaded by
     // the running AssemblyWatcher on its own and reported through the loaded-assemblies listing.
     [Test]
-    public static void WatchedAssemblyIsReloadedAutomaticallyAfterARebuild() =>
-        Assert
-            .ThatFunc(() =>
+    public static void WatchedAssemblyIsReloadedAutomaticallyAfterARebuild()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
+        _ = Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"DAWatch_{Guid.NewGuid():N}.dll");
+        var escapedPath = path.Replace("\\", "\\\\", StringComparison.Ordinal);
+
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        (HttpStatusCode Status, string Json) Send(string route, string? body)
+        {
+            using var client = new HttpClient();
+            var uri = new Uri($"http://localhost:{port}/api/hotpatch/{route}");
+            using var response = body is null
+                ? client.GetAsync(uri).GetAwaiter().GetResult()
+                : client
+                    .PostAsync(uri, new StringContent(body, Encoding.UTF8, "application/json"))
+                    .GetAwaiter()
+                    .GetResult();
+            return (
+                response.StatusCode,
+                response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            );
+        }
+
+        string SetWatch(bool watching)
+        {
+            return $$"""{"path":"{{escapedPath}}","watching":{{(watching ? "true" : "false")}}}""";
+        }
+
+        try
+        {
+            var (unloadedStatus, _) = Send("watch", SetWatch(true));
+            if (unloadedStatus != HttpStatusCode.BadRequest)
             {
-                var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
-                _ = Directory.CreateDirectory(dir);
-                var path = Path.Combine(dir, $"DAWatch_{Guid.NewGuid():N}.dll");
-                var escapedPath = path.Replace("\\", "\\\\", StringComparison.Ordinal);
-
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
+                throw new InvalidOperationException(
+                    $"Expected 400 watching an unloaded path, got {(int)unloadedStatus}"
                 );
+            }
 
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
+            WriteAttributedPatchAssembly(path);
+            _ = Send("assembly", $$"""{"path":"{{escapedPath}}"}""");
 
-                (HttpStatusCode Status, string Json) Send(string route, string? body)
-                {
-                    using var client = new HttpClient();
-                    var uri = new Uri($"http://localhost:{port}/api/hotpatch/{route}");
-                    using var response = body is null
-                        ? client.GetAsync(uri).GetAwaiter().GetResult()
-                        : client
-                            .PostAsync(
-                                uri,
-                                new StringContent(body, Encoding.UTF8, "application/json")
-                            )
-                            .GetAwaiter()
-                            .GetResult();
-                    return (
-                        response.StatusCode,
-                        response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-                    );
-                }
+            var (watchStatus, watchJson) = Send("watch", SetWatch(true));
+            if (
+                watchStatus != HttpStatusCode.OK
+                || !watchJson.Contains("\"watching\":true", StringComparison.Ordinal)
+            )
+            {
+                throw new InvalidOperationException(
+                    $"Expected the path to be watched, got {(int)watchStatus}: {watchJson}"
+                );
+            }
 
-                string SetWatch(bool watching)
-                {
-                    return $$"""{"path":"{{escapedPath}}","watching":{{(watching ? "true" : "false")}}}""";
-                }
+            WriteAttributedPatchAssembly(path);
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+            string listing;
+            do
+            {
+                Thread.Sleep(250);
+                listing = Send("loaded-assemblies", null).Json;
+            } while (
+                !listing.Contains("\"lastAutoReload\":{", StringComparison.Ordinal)
+                && DateTime.UtcNow < deadline
+            );
 
-                try
-                {
-                    var (unloadedStatus, _) = Send("watch", SetWatch(true));
-                    if (unloadedStatus != HttpStatusCode.BadRequest)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected 400 watching an unloaded path, got {(int)unloadedStatus}"
-                        );
-                    }
+            if (
+                !Regex.IsMatch(
+                    listing,
+                    "\"lastAutoReload\":\\{[^{]*\"generation\":2,\"syncSummary\":\\{\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"
+                )
+            )
+            {
+                throw new InvalidOperationException(
+                    $"Expected an automatic reload to generation 2 replacing the patch, got: {listing}"
+                );
+            }
 
-                    WriteAttributedPatchAssembly(path);
-                    _ = Send("assembly", $$"""{"path":"{{escapedPath}}"}""");
-
-                    var (watchStatus, watchJson) = Send("watch", SetWatch(true));
-                    if (
-                        watchStatus != HttpStatusCode.OK
-                        || !watchJson.Contains("\"watching\":true", StringComparison.Ordinal)
-                    )
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected the path to be watched, got {(int)watchStatus}: {watchJson}"
-                        );
-                    }
-
-                    WriteAttributedPatchAssembly(path);
-                    var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-                    string listing;
-                    do
-                    {
-                        Thread.Sleep(250);
-                        listing = Send("loaded-assemblies", null).Json;
-                    } while (
-                        !listing.Contains("\"lastAutoReload\":{", StringComparison.Ordinal)
-                        && DateTime.UtcNow < deadline
-                    );
-
-                    if (
-                        !Regex.IsMatch(
-                            listing,
-                            "\"lastAutoReload\":\\{[^{]*\"generation\":2,\"syncSummary\":\\{\"replaced\":\\[\\{[^\\]]*SyncLoadEndpointTarget"
-                        )
-                    )
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected an automatic reload to generation 2 replacing the patch, got: {listing}"
-                        );
-                    }
-
-                    var (unwatchStatus, unwatchJson) = Send("watch", SetWatch(false));
-                    if (
-                        unwatchStatus != HttpStatusCode.OK
-                        || !unwatchJson.Contains("\"watching\":false", StringComparison.Ordinal)
-                    )
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected the path to be unwatched, got {(int)unwatchStatus}: {unwatchJson}"
-                        );
-                    }
-                }
-                finally
-                {
-                    DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
-                    _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
-                        .. DebugAssistanceMod
-                            .HotPatchManager.ActivePatches.Where(patch =>
-                                patch.SourceAssemblyPath == path
-                            )
-                            .Select(patch => patch.Id),
-                    ]);
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            var (unwatchStatus, unwatchJson) = Send("watch", SetWatch(false));
+            if (
+                unwatchStatus != HttpStatusCode.OK
+                || !unwatchJson.Contains("\"watching\":false", StringComparison.Ordinal)
+            )
+            {
+                throw new InvalidOperationException(
+                    $"Expected the path to be unwatched, got {(int)unwatchStatus}: {unwatchJson}"
+                );
+            }
+        }
+        finally
+        {
+            DebugAssistanceMod.AssemblyWatcher.Unwatch(path);
+            _ = DebugAssistanceMod.HotPatchManager.RemoveMany([
+                .. DebugAssistanceMod
+                    .HotPatchManager.ActivePatches.Where(patch => patch.SourceAssemblyPath == path)
+                    .Select(patch => patch.Id),
+            ]);
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     // A dozen distinctively-named methods for ServeMethodList's pagination test below -- more than
     // SearchPageSize (10), so a filter matching all of them exercises both a full first page and a
@@ -1069,89 +1035,84 @@ internal static class HotPatchEndpointsTests
     }
 
     [Test]
-    public static void ServeMethodListPaginatesSearchResultsAndReportsTotalCountAndHasMore() =>
-        Assert
-            .ThatFunc(() =>
+    public static void ServeMethodListPaginatesSearchResultsAndReportsTotalCountAndHasMore()
+    {
+        MethodSearchCache.Clear();
+        var port = FindFreeTcpPort();
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+
+        var thread = new Thread(server.Start);
+        thread.Start();
+        Thread.Sleep(200);
+
+        try
+        {
+            using var client = new HttpClient();
+
+            var firstPageJson = client
+                .GetStringAsync(
+                    new Uri(
+                        $"http://localhost:{port}/api/hotpatch/methods?filter=DAPaginationFixtureMethod"
+                    )
+                )
+                .GetAwaiter()
+                .GetResult();
+
+            var firstPageMatchCount = Regex
+                .Matches(firstPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
+                .Count;
+            if (firstPageMatchCount != HotPatchEndpoints.SearchPageSize)
             {
-                MethodSearchCache.Clear();
-                var port = FindFreeTcpPort();
-                using var server = new DebugAssistanceServer(
-                    port,
-                    Path.GetTempPath(),
-                    allowExternalConnections: false
+                throw new InvalidOperationException(
+                    $"Expected {HotPatchEndpoints.SearchPageSize} methods on the first page, got {firstPageMatchCount}: {firstPageJson}"
                 );
+            }
+            if (!firstPageJson.Contains("\"totalCount\":12", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Expected totalCount 12, got: {firstPageJson}"
+                );
+            }
+            if (!firstPageJson.Contains("\"hasMore\":true", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"Expected hasMore true, got: {firstPageJson}");
+            }
 
-                var thread = new Thread(server.Start);
-                thread.Start();
-                Thread.Sleep(200);
+            var secondPageJson = client
+                .GetStringAsync(
+                    new Uri(
+                        $"http://localhost:{port}/api/hotpatch/methods?filter=DAPaginationFixtureMethod&offset={HotPatchEndpoints.SearchPageSize}"
+                    )
+                )
+                .GetAwaiter()
+                .GetResult();
 
-                try
-                {
-                    using var client = new HttpClient();
-
-                    var firstPageJson = client
-                        .GetStringAsync(
-                            new Uri(
-                                $"http://localhost:{port}/api/hotpatch/methods?filter=DAPaginationFixtureMethod"
-                            )
-                        )
-                        .GetAwaiter()
-                        .GetResult();
-
-                    var firstPageMatchCount = Regex
-                        .Matches(firstPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
-                        .Count;
-                    if (firstPageMatchCount != HotPatchEndpoints.SearchPageSize)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected {HotPatchEndpoints.SearchPageSize} methods on the first page, got {firstPageMatchCount}: {firstPageJson}"
-                        );
-                    }
-                    if (!firstPageJson.Contains("\"totalCount\":12", StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected totalCount 12, got: {firstPageJson}"
-                        );
-                    }
-                    if (!firstPageJson.Contains("\"hasMore\":true", StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected hasMore true, got: {firstPageJson}"
-                        );
-                    }
-
-                    var secondPageJson = client
-                        .GetStringAsync(
-                            new Uri(
-                                $"http://localhost:{port}/api/hotpatch/methods?filter=DAPaginationFixtureMethod&offset={HotPatchEndpoints.SearchPageSize}"
-                            )
-                        )
-                        .GetAwaiter()
-                        .GetResult();
-
-                    var secondPageMatchCount = Regex
-                        .Matches(secondPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
-                        .Count;
-                    if (secondPageMatchCount != 2)
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected 2 methods on the second page, got {secondPageMatchCount}: {secondPageJson}"
-                        );
-                    }
-                    if (!secondPageJson.Contains("\"hasMore\":false", StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException(
-                            $"Expected hasMore false, got: {secondPageJson}"
-                        );
-                    }
-                }
-                finally
-                {
-                    server.Stop();
-                    _ = thread.Join(TimeSpan.FromSeconds(5));
-                }
-            })
-            .Does.Not.Throw();
+            var secondPageMatchCount = Regex
+                .Matches(secondPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
+                .Count;
+            if (secondPageMatchCount != 2)
+            {
+                throw new InvalidOperationException(
+                    $"Expected 2 methods on the second page, got {secondPageMatchCount}: {secondPageJson}"
+                );
+            }
+            if (!secondPageJson.Contains("\"hasMore\":false", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"Expected hasMore false, got: {secondPageJson}"
+                );
+            }
+        }
+        finally
+        {
+            server.Stop();
+            _ = thread.Join(TimeSpan.FromSeconds(5));
+        }
+    }
 
     // Regression coverage for the cache key: an identical search must reuse MethodSearchCache's
     // entry across requests (verified directly against BuildSearchCacheKey here since the HTTP
@@ -1189,11 +1150,11 @@ internal static class HotPatchEndpointsTests
             new BrowseScope("SomeAssembly", null, null)
         );
 
-        Assert.That(key).Is.EqualTo(sameKey);
-        Assert.That(key).Is.Not.EqualTo(differentFilter);
-        Assert.That(key).Is.Not.EqualTo(differentPath);
-        Assert.That(key).Is.Not.EqualTo(withCompat);
-        Assert.That(key).Is.Not.EqualTo(withScope);
+        Expect.AreEqual(sameKey, key);
+        Expect.AreNotEqual(differentFilter, key);
+        Expect.AreNotEqual(differentPath, key);
+        Expect.AreNotEqual(withCompat, key);
+        Expect.AreNotEqual(withScope, key);
     }
 
     [Test]
@@ -1210,8 +1171,9 @@ internal static class HotPatchEndpointsTests
             1
         );
 
-        Assert
-            .That(HotPatchEndpoints.DescribePatch(patch))
-            .Is.EqualTo($"Prefix on {typeof(HotPatchEndpointsTests).FullName}.SomeTarget");
+        Expect.AreEqual(
+            $"Prefix on {typeof(HotPatchEndpointsTests).FullName}.SomeTarget",
+            HotPatchEndpoints.DescribePatch(patch)
+        );
     }
 }

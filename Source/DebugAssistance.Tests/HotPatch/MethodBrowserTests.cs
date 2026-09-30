@@ -1,11 +1,11 @@
 using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class MethodBrowserTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class MethodBrowserTests
 {
     private readonly record struct Fixture(string AssemblyPath);
 
@@ -140,14 +140,10 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly]);
 
-        Assert
-            .That(results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "Alpha"))
-            .Is.True();
-        Assert
-            .That(
-                results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "PrivateBeta")
-            )
-            .Is.True();
+        Expect.IsTrue(results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "Alpha"));
+        Expect.IsTrue(
+            results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "PrivateBeta")
+        );
     }
 
     [Test]
@@ -157,8 +153,8 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly], "alpha");
 
-        Assert.ThatCollection(results).Has.Count(1);
-        Assert.That(results[0].Method.Name).Is.EqualTo("Alpha");
+        Expect.AreEqual(1, results.Count);
+        Expect.AreEqual("Alpha", results[0].Method.Name);
     }
 
     [Test]
@@ -170,11 +166,11 @@ internal static class MethodBrowserTests
 
         // "Good" gets an implicit default constructor from CreateType() alongside its two declared
         // methods, and MethodBrowser now reports constructors too.
-        Assert.ThatCollection(results).Has.Count(3);
+        Expect.AreEqual(3, results.Count);
         var methodNames = results.Select(r => r.Method.Name).ToList();
-        Assert.ThatCollection(methodNames).Does.Contain("Alpha");
-        Assert.ThatCollection(methodNames).Does.Contain("PrivateBeta");
-        Assert.ThatCollection(methodNames).Does.Contain(".ctor");
+        Expect.IsTrue(methodNames.Contains("Alpha"));
+        Expect.IsTrue(methodNames.Contains("PrivateBeta"));
+        Expect.IsTrue(methodNames.Contains(".ctor"));
     }
 
     [Test]
@@ -184,9 +180,9 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly], "Good.Alpha");
 
-        Assert.ThatCollection(results).Has.Count(1);
-        Assert.That(results[0].DeclaringType.Name).Is.EqualTo("Good");
-        Assert.That(results[0].Method.Name).Is.EqualTo("Alpha");
+        Expect.AreEqual(1, results.Count);
+        Expect.AreEqual("Good", results[0].DeclaringType.Name);
+        Expect.AreEqual("Alpha", results[0].Method.Name);
     }
 
     // Constructors are named ".ctor" by the CLR, not the type's own name -- a dotted filter like
@@ -199,8 +195,8 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly], "Good.Good");
 
-        Assert.ThatCollection(results).Has.Count(1);
-        Assert.That(results[0].Method.Name).Is.EqualTo(".ctor");
+        Expect.AreEqual(1, results.Count);
+        Expect.AreEqual(".ctor", results[0].Method.Name);
     }
 
     [Test]
@@ -210,7 +206,7 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly], "Derived.Alpha");
 
-        Assert.ThatCollection(results).Has.Count(0);
+        Expect.AreEqual(0, results.Count);
     }
 
     [Test]
@@ -220,14 +216,12 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly]);
 
-        Assert
-            .That(
-                results.Any(r => r.DeclaringType.Name == "Derived" && r.Method.Name == "BaseOnly")
-            )
-            .Is.False();
-        Assert
-            .That(results.Any(r => r.DeclaringType.Name == "Base" && r.Method.Name == "BaseOnly"))
-            .Is.True();
+        Expect.IsFalse(
+            results.Any(r => r.DeclaringType.Name == "Derived" && r.Method.Name == "BaseOnly")
+        );
+        Expect.IsTrue(
+            results.Any(r => r.DeclaringType.Name == "Base" && r.Method.Name == "BaseOnly")
+        );
     }
 
     // On this project's Mono runtime (tests only ever run in-game), a type that merely claims to
@@ -244,10 +238,10 @@ internal static class MethodBrowserTests
 
         var types = MethodBrowser.GetLoadableTypes(assembly).Select(t => t.Name).ToList();
 
-        Assert.ThatCollection(types).Does.Contain("Good");
-        Assert.ThatCollection(types).Does.Contain("AfterBroken");
-        Assert.ThatCollection(types).Does.Contain("Base");
-        Assert.ThatCollection(types).Does.Contain("Derived");
+        Expect.IsTrue(types.Contains("Good"));
+        Expect.IsTrue(types.Contains("AfterBroken"));
+        Expect.IsTrue(types.Contains("Base"));
+        Expect.IsTrue(types.Contains("Derived"));
     }
 
     // The type-load failure for Broken (see BuildFixtureAssembly) only actually surfaces once
@@ -260,15 +254,11 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assembly]);
 
-        Assert.That(results.Any(r => r.DeclaringType.Name == "Broken")).Is.False();
-        Assert
-            .That(results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "Alpha"))
-            .Is.True();
-        Assert
-            .That(
-                results.Any(r => r.DeclaringType.Name == "AfterBroken" && r.Method.Name == "Gamma")
-            )
-            .Is.True();
+        Expect.IsFalse(results.Any(r => r.DeclaringType.Name == "Broken"));
+        Expect.IsTrue(results.Any(r => r.DeclaringType.Name == "Good" && r.Method.Name == "Alpha"));
+        Expect.IsTrue(
+            results.Any(r => r.DeclaringType.Name == "AfterBroken" && r.Method.Name == "Gamma")
+        );
     }
 
     [Test]
@@ -279,7 +269,7 @@ internal static class MethodBrowserTests
 
         var results = MethodBrowser.Browse([assemblyA, assemblyB], "Alpha");
 
-        Assert.ThatCollection(results).Has.Count(2);
+        Expect.AreEqual(2, results.Count);
     }
 
     [Test]
@@ -291,7 +281,7 @@ internal static class MethodBrowserTests
 
         var killIndex = results.FindIndex(r => r.Method.Name == "Kill");
         var sideEffectsIndex = results.FindIndex(r => r.Method.Name == "DoKillSideEffects");
-        Assert.That(killIndex).Is.LessThan(sideEffectsIndex);
+        Expect.LessThan(killIndex, sideEffectsIndex);
     }
 
     [Test]
@@ -303,9 +293,9 @@ internal static class MethodBrowserTests
         // part is still a plain substring check), but the exact match should still come first.
         var results = MethodBrowser.Browse([assembly], "Ranked.Kill");
 
-        Assert.ThatCollection(results).Has.Count(2);
-        Assert.That(results[0].Method.Name).Is.EqualTo("Kill");
-        Assert.That(results[1].Method.Name).Is.EqualTo("DoKillSideEffects");
+        Expect.AreEqual(2, results.Count);
+        Expect.AreEqual("Kill", results[0].Method.Name);
+        Expect.AreEqual("DoKillSideEffects", results[1].Method.Name);
     }
 
     [Test]
@@ -325,9 +315,9 @@ internal static class MethodBrowserTests
         var otherIndex = results.FindIndex(r =>
             r.DeclaringType.FullName == "Fixture.Other" && r.Method.Name == "Kill"
         );
-        Assert.That(rankedIndex).Is.GreaterThan(-1);
-        Assert.That(otherIndex).Is.GreaterThan(-1);
-        Assert.That(rankedIndex).Is.LessThan(otherIndex);
+        Expect.GreaterThan(rankedIndex, -1);
+        Expect.GreaterThan(otherIndex, -1);
+        Expect.LessThan(rankedIndex, otherIndex);
     }
 
     [Test]
@@ -342,9 +332,9 @@ internal static class MethodBrowserTests
             new BrowseScope(assemblyB.FullName, null, null)
         );
 
-        Assert.ThatCollection(results).Has.Count(2);
-        Assert.That(results[0].Assembly.FullName).Is.EqualTo(assemblyB.FullName);
-        Assert.That(results[1].Assembly.FullName).Is.EqualTo(assemblyA.FullName);
+        Expect.AreEqual(2, results.Count);
+        Expect.AreEqual(assemblyB.FullName, results[0].Assembly.FullName);
+        Expect.AreEqual(assemblyA.FullName, results[1].Assembly.FullName);
     }
 
     [Test]
@@ -364,7 +354,7 @@ internal static class MethodBrowserTests
         var rankedIndex = results.FindIndex(r =>
             r.DeclaringType.FullName == "Fixture.Ranked" && r.Method.Name == "Kill"
         );
-        Assert.That(otherIndex).Is.LessThan(rankedIndex);
+        Expect.LessThan(otherIndex, rankedIndex);
     }
 
     [Test]
@@ -375,7 +365,7 @@ internal static class MethodBrowserTests
         var namespaces = MethodBrowser.BrowseNamespaces(assembly);
 
         var fixtureNamespace = namespaces.Single(ns => ns.Name == "Fixture");
-        Assert.That(fixtureNamespace.TypeCount).Is.EqualTo(7);
+        Expect.AreEqual(7, fixtureNamespace.TypeCount);
     }
 
     [Test]
@@ -385,9 +375,9 @@ internal static class MethodBrowserTests
 
         var types = MethodBrowser.BrowseTypes(assembly, "Fixture").Select(t => t.Name).ToList();
 
-        Assert.ThatCollection(types).Does.Contain("Good");
-        Assert.ThatCollection(types).Does.Contain("Base");
-        Assert.ThatCollection(types).Does.Not.Contain("NoSuchType");
+        Expect.IsTrue(types.Contains("Good"));
+        Expect.IsTrue(types.Contains("Base"));
+        Expect.IsFalse(types.Contains("NoSuchType"));
     }
 
     [Test]
@@ -397,7 +387,7 @@ internal static class MethodBrowserTests
 
         var types = MethodBrowser.BrowseTypes(assembly, "NoSuchNamespace");
 
-        Assert.ThatCollection(types).Is.Empty();
+        Expect.IsEmpty(types);
     }
 
     [Test]
@@ -408,10 +398,10 @@ internal static class MethodBrowserTests
 
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
-        Assert.ThatCollection(methods.Select(m => m.Method.Name)).Does.Contain("Alpha");
-        Assert.ThatCollection(methods.Select(m => m.Method.Name)).Does.Contain("PrivateBeta");
-        Assert.ThatCollection(methods.Select(m => m.Method.Name)).Does.Contain(".ctor");
-        Assert.ThatCollection(methods).Has.Count(3);
+        Expect.IsTrue(methods.Select(m => m.Method.Name).Contains("Alpha"));
+        Expect.IsTrue(methods.Select(m => m.Method.Name).Contains("PrivateBeta"));
+        Expect.IsTrue(methods.Select(m => m.Method.Name).Contains(".ctor"));
+        Expect.AreEqual(3, methods.Count);
     }
 
     [Test]
@@ -423,7 +413,7 @@ internal static class MethodBrowserTests
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
         var ctor = methods.Single(m => m.Method.Name == ".ctor");
-        Assert.That(ctor.Method is ConstructorInfo).Is.True();
+        Expect.IsTrue(ctor.Method is ConstructorInfo);
     }
 
     private sealed class CustomNamespaceMarker;
@@ -447,7 +437,7 @@ internal static class MethodBrowserTests
 
         var signature = MethodBrowser.FormatSignature(method);
 
-        Assert.That(signature).Is.EqualTo("Boolean WithNamedParams(Int32 index, String label)");
+        Expect.AreEqual("Boolean WithNamedParams(Int32 index, String label)", signature);
     }
 
     // MethodBase.ToString() renders ref parameters as "Type ByRef" -- this keeps that exact
@@ -461,7 +451,7 @@ internal static class MethodBrowserTests
 
         var signature = MethodBrowser.FormatSignature(method);
 
-        Assert.That(signature).Is.EqualTo("Void WithByRefParam(Boolean ByRef flag)");
+        Expect.AreEqual("Void WithByRefParam(Boolean ByRef flag)", signature);
     }
 
     [Test]
@@ -473,9 +463,10 @@ internal static class MethodBrowserTests
 
         var signature = MethodBrowser.FormatSignature(method);
 
-        Assert
-            .That(signature)
-            .Is.EqualTo($"Void WithCustomTypeParam({typeof(CustomNamespaceMarker)} marker)");
+        Expect.AreEqual(
+            $"Void WithCustomTypeParam({typeof(CustomNamespaceMarker)} marker)",
+            signature
+        );
     }
 
 #pragma warning disable IDE0290,IDE0060
@@ -495,7 +486,7 @@ internal static class MethodBrowserTests
 
         var signature = MethodBrowser.FormatSignature(ctor);
 
-        Assert.That(signature).Is.EqualTo("WithConstructorParams(Int32 index, String label)");
+        Expect.AreEqual("WithConstructorParams(Int32 index, String label)", signature);
     }
 
 #pragma warning disable CA1810 // an explicit static constructor is the point of this fixture
@@ -520,6 +511,6 @@ internal static class MethodBrowserTests
 
         var signature = MethodBrowser.FormatSignature(cctor);
 
-        Assert.That(signature).Is.EqualTo("static WithStaticConstructor()");
+        Expect.AreEqual("static WithStaticConstructor()", signature);
     }
 }

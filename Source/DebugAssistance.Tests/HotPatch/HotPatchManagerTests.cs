@@ -1,11 +1,11 @@
 using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class HotPatchManagerTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class HotPatchManagerTests
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int PrefixTarget(int value) => value + 1;
@@ -37,11 +37,11 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(error is null).Is.True();
-        Assert.That(PrefixTarget(5)).Is.EqualTo(100);
+        Expect.IsTrue(error is null);
+        Expect.AreEqual(100, PrefixTarget(5));
 
-        Assert.That(manager.Remove(patch!)).Is.True();
-        Assert.That(PrefixTarget(5)).Is.EqualTo(6);
+        Expect.IsTrue(manager.Remove(patch!));
+        Expect.AreEqual(6, PrefixTarget(5));
     }
 
     private static readonly List<string> PostfixLog = [];
@@ -80,19 +80,19 @@ internal static class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Assert.That(errorA is null).Is.True();
-        Assert.That(errorB is null).Is.True();
+        Expect.IsTrue(errorA is null);
+        Expect.IsTrue(errorB is null);
 
         PostfixTarget(1);
-        Assert.ThatCollection(PostfixLog).Does.Contain("A:1");
-        Assert.ThatCollection(PostfixLog).Does.Contain("B:1");
+        Expect.IsTrue(PostfixLog.Contains("A:1"));
+        Expect.IsTrue(PostfixLog.Contains("B:1"));
 
-        Assert.That(manager.Remove(patchA!)).Is.True();
+        Expect.IsTrue(manager.Remove(patchA!));
         PostfixLog.Clear();
         PostfixTarget(2);
 
-        Assert.ThatCollection(PostfixLog).Does.Not.Contain("A:2");
-        Assert.ThatCollection(PostfixLog).Does.Contain("B:2");
+        Expect.IsFalse(PostfixLog.Contains("A:2"));
+        Expect.IsTrue(PostfixLog.Contains("B:2"));
 
         _ = manager.Remove(patchB!);
     }
@@ -109,6 +109,7 @@ internal static class HotPatchManagerTests
 #pragma warning restore IDE0051
 
     [Test]
+    [ErrorsAllowed("Applying an on-the-fly Postfix patch failed: .*WrongSignaturePostfix")]
     public static void ApplyingAWrongSignaturePatchMethodReturnsAnErrorInsteadOfThrowing()
     {
         var manager = new HotPatchManager("test.debugassistance.hotpatchmanagertests.badsig");
@@ -126,9 +127,9 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(patch is null).Is.True();
-        Assert.That(string.IsNullOrEmpty(error)).Is.False();
-        Assert.ThatCollection(manager.ActivePatches).Is.Empty();
+        Expect.IsTrue(patch is null);
+        Expect.IsFalse(string.IsNullOrEmpty(error));
+        Expect.IsEmpty(manager.ActivePatches);
     }
 
     private sealed class InstancePatchMethods
@@ -160,12 +161,10 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(patch is null).Is.True();
-        Assert
-            .That(error is not null && error.Contains("static", StringComparison.Ordinal))
-            .Is.True();
-        Assert.ThatCollection(manager.ActivePatches).Is.Empty();
-        Assert.That(PrefixTarget(5)).Is.EqualTo(6);
+        Expect.IsTrue(patch is null);
+        Expect.IsTrue(error is not null && error.Contains("static", StringComparison.Ordinal));
+        Expect.IsEmpty(manager.ActivePatches);
+        Expect.AreEqual(6, PrefixTarget(5));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -199,11 +198,11 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(error is null).Is.True();
-        Assert.That(ReplaceStaticTarget(5)).Is.EqualTo(10);
+        Expect.IsTrue(error is null);
+        Expect.AreEqual(10, ReplaceStaticTarget(5));
 
-        Assert.That(manager.Remove(patch!)).Is.True();
-        Assert.That(ReplaceStaticTarget(5)).Is.EqualTo(6);
+        Expect.IsTrue(manager.Remove(patch!));
+        Expect.AreEqual(6, ReplaceStaticTarget(5));
     }
 
     [Test]
@@ -226,9 +225,9 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(patch is null).Is.True();
-        Assert.That(string.IsNullOrEmpty(error)).Is.False();
-        Assert.ThatCollection(manager.ActivePatches).Is.Empty();
+        Expect.IsTrue(patch is null);
+        Expect.IsFalse(string.IsNullOrEmpty(error));
+        Expect.IsEmpty(manager.ActivePatches);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -257,10 +256,10 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(error is null).Is.True();
+        Expect.IsTrue(error is null);
         var value = 5;
         ReplaceRefTarget(ref value);
-        Assert.That(value).Is.EqualTo(10);
+        Expect.AreEqual(10, value);
 
         _ = manager.Remove(patch!);
     }
@@ -309,12 +308,12 @@ internal static class HotPatchManagerTests
             1
         );
 
-        Assert.That(error is null).Is.True();
+        Expect.IsTrue(error is null);
         var instance = new ReplaceOriginalInstanceType();
-        Assert.That(instance.Compute(4)).Is.EqualTo(40);
+        Expect.AreEqual(40, instance.Compute(4));
 
-        Assert.That(manager.Remove(patch!)).Is.True();
-        Assert.That(instance.Compute(4)).Is.EqualTo(14);
+        Expect.IsTrue(manager.Remove(patch!));
+        Expect.AreEqual(14, instance.Compute(4));
     }
 
     // Regression test: the reverse-patched static "core" that the Replace shim calls into used to
@@ -342,16 +341,16 @@ internal static class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Assert.That(error is null).Is.True();
+        Expect.IsTrue(error is null);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
         var instance = new ReplaceOriginalInstanceType();
-        Assert.That(instance.Compute(4)).Is.EqualTo(40);
+        Expect.AreEqual(40, instance.Compute(4));
 
-        Assert.That(manager.Remove(patch!)).Is.True();
+        Expect.IsTrue(manager.Remove(patch!));
     }
 
     [Test]
@@ -371,26 +370,22 @@ internal static class HotPatchManagerTests
             2
         );
 
-        Assert
-            .That(result.Contains("Invalid IL code: call 0x00000001", StringComparison.Ordinal))
-            .Is.True();
+        Expect.IsTrue(
+            result.Contains("Invalid IL code: call 0x00000001", StringComparison.Ordinal)
+        );
         var lines = result.Split(Environment.NewLine);
-        Assert
-            .That(
-                lines.Any(l =>
-                    l.StartsWith("-> ", StringComparison.Ordinal)
-                    && l.Contains("call", StringComparison.Ordinal)
-                )
+        Expect.IsTrue(
+            lines.Any(l =>
+                l.StartsWith("-> ", StringComparison.Ordinal)
+                && l.Contains("call", StringComparison.Ordinal)
             )
-            .Is.True();
-        Assert
-            .That(
-                lines.Any(l =>
-                    l.StartsWith("   ", StringComparison.Ordinal)
-                    && l.Contains("ldarg", StringComparison.Ordinal)
-                )
+        );
+        Expect.IsTrue(
+            lines.Any(l =>
+                l.StartsWith("   ", StringComparison.Ordinal)
+                && l.Contains("ldarg", StringComparison.Ordinal)
             )
-            .Is.True();
+        );
     }
 
     [Test]
@@ -400,16 +395,15 @@ internal static class HotPatchManagerTests
 
         var result = HotPatchManager.FormatIlDiagnostic("boom", instructions, 0);
 
-        Assert.That(result.Contains("boom", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(result.Contains("boom", StringComparison.Ordinal));
         var lines = result.Split(Environment.NewLine);
-        Assert
-            .ThatCollection(
-                lines.Where(l =>
-                    l.StartsWith("-> ", StringComparison.Ordinal)
-                    || l.StartsWith("   ", StringComparison.Ordinal)
-                )
+        Expect.AreEqual(
+            2,
+            lines.Count(l =>
+                l.StartsWith("-> ", StringComparison.Ordinal)
+                || l.StartsWith("   ", StringComparison.Ordinal)
             )
-            .Has.Count(2);
+        );
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -459,15 +453,15 @@ internal static class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Assert.That(errorA is null).Is.True();
-        Assert.That(errorB is null).Is.True();
-        Assert.That(errorC is null).Is.True();
+        Expect.IsTrue(errorA is null);
+        Expect.IsTrue(errorB is null);
+        Expect.IsTrue(errorC is null);
 
         var removed = manager.RemoveMany([patchA!.Id, patchC!.Id, Guid.NewGuid()]);
 
-        Assert.ThatCollection(removed).Has.Count(2);
-        Assert.ThatCollection(manager.ActivePatches).Has.Count(1);
-        Assert.That(manager.ActivePatches[0].Id.Equals(patchB!.Id)).Is.True();
+        Expect.AreEqual(2, removed.Count);
+        Expect.AreEqual(1, manager.ActivePatches.Count);
+        Expect.IsTrue(manager.ActivePatches[0].Id.Equals(patchB!.Id));
 
         _ = manager.Remove(patchB!);
     }

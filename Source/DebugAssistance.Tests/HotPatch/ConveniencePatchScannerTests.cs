@@ -1,10 +1,10 @@
 using DebugAssistance.HotPatch;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.HotPatch;
 
-[TestSuite]
-internal static class ConveniencePatchScannerTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ConveniencePatchScannerTests
 {
 #pragma warning disable IDE0060 // Remove unused parameter -- only its type matters to the test
     private static class ConveniencePatchFixtures
@@ -46,11 +46,11 @@ internal static class ConveniencePatchScannerTests
     {
         var discovered = DiscoveredFrom(typeof(ConveniencePatchFixtures));
 
-        Assert.ThatCollection(discovered).Has.Count(3);
+        Expect.AreEqual(3, discovered.Count);
         var names = discovered.Select(d => d.Name).ToList();
-        Assert.ThatCollection(names).Does.Contain("Skip it");
-        Assert.ThatCollection(names).Does.Contain("Log return");
-        Assert.ThatCollection(names).Does.Contain("Swallow exception");
+        Expect.IsTrue(names.Contains("Skip it"));
+        Expect.IsTrue(names.Contains("Log return"));
+        Expect.IsTrue(names.Contains("Swallow exception"));
     }
 
     [Test]
@@ -59,13 +59,13 @@ internal static class ConveniencePatchScannerTests
         var discovered = DiscoveredFrom(typeof(ConveniencePatchFixtures));
 
         var skipIt = discovered.Single(d => d.Name == "Skip it");
-        Assert.That(skipIt.PatchType).Is.EqualTo(OnTheFlyPatchType.Prefix);
+        Expect.AreEqual(OnTheFlyPatchType.Prefix, skipIt.PatchType);
 
         var logReturn = discovered.Single(d => d.Name == "Log return");
-        Assert.That(logReturn.PatchType).Is.EqualTo(OnTheFlyPatchType.Postfix);
+        Expect.AreEqual(OnTheFlyPatchType.Postfix, logReturn.PatchType);
 
         var swallow = discovered.Single(d => d.Name == "Swallow exception");
-        Assert.That(swallow.PatchType).Is.EqualTo(OnTheFlyPatchType.Finalizer);
+        Expect.AreEqual(OnTheFlyPatchType.Finalizer, swallow.PatchType);
     }
 
     [Test]
@@ -74,7 +74,7 @@ internal static class ConveniencePatchScannerTests
         var discovered = DiscoveredFrom(typeof(ConveniencePatchFixtures));
 
         var skipIt = discovered.Single(d => d.Name == "Skip it");
-        Assert.That(skipIt.Description).Is.EqualTo("A prefix that skips the method.");
+        Expect.AreEqual("A prefix that skips the method.", skipIt.Description);
     }
 
     [Test]
@@ -82,7 +82,7 @@ internal static class ConveniencePatchScannerTests
     {
         var discovered = DiscoveredFrom(typeof(ConveniencePatchFixtures));
 
-        Assert.That(discovered.Any(d => d.PatchMethod.Name == "NotAConveniencePatch")).Is.False();
+        Expect.IsFalse(discovered.Any(d => d.PatchMethod.Name == "NotAConveniencePatch"));
     }
 
     [Test]
@@ -90,6 +90,6 @@ internal static class ConveniencePatchScannerTests
     {
         var discovered = ConveniencePatchScanner.Scan([typeof(ConveniencePatchType).Assembly]);
 
-        Assert.ThatCollection(discovered).Has.Count(7);
+        Expect.AreEqual(7, discovered.Count);
     }
 }

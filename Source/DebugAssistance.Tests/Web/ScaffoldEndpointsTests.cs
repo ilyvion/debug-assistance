@@ -1,12 +1,12 @@
 using DebugAssistance.Capture;
 using DebugAssistance.PromptGeneration;
 using DebugAssistance.Web;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Web;
 
-[TestSuite]
-internal static class ScaffoldEndpointsTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ScaffoldEndpointsTests
 {
     private static string UniqueFixtureDirectory() =>
         Path.Combine(
@@ -40,9 +40,9 @@ internal static class ScaffoldEndpointsTests
             () => ScaffoldEndpoints.ScaffoldProject(dir, "MyPatch", null, sourceId: null)
         );
 
-        Assert.That(result.Success).Is.True();
-        Assert.ThatCollection(result.AgentFiles).Is.Empty();
-        Assert.That(File.Exists(Path.Combine(dir, "MyPatch", "CLAUDE.md"))).Is.False();
+        Expect.IsTrue(result.Success);
+        Expect.IsEmpty(result.AgentFiles);
+        Expect.IsFalse(File.Exists(Path.Combine(dir, "MyPatch", "CLAUDE.md")));
     }
 
     [Test]
@@ -55,21 +55,17 @@ internal static class ScaffoldEndpointsTests
             () => ScaffoldEndpoints.ScaffoldProject(dir, "MyPatch", null, sourceId: null)
         );
 
-        Assert.ThatCollection(result.AgentFiles).Has.Count(1);
+        Expect.AreEqual(1, result.AgentFiles.Count);
         var instructions = File.ReadAllText(
             Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.FileName)
         );
-        Assert
-            .That(instructions.Contains(result.ExpectedAssemblyPath, StringComparison.Ordinal))
-            .Is.True();
-        Assert
-            .That(
-                instructions.Contains(
-                    AgentInstructionsTemplate.DebugTaskFileName,
-                    StringComparison.Ordinal
-                )
+        Expect.IsTrue(instructions.Contains(result.ExpectedAssemblyPath, StringComparison.Ordinal));
+        Expect.IsFalse(
+            instructions.Contains(
+                AgentInstructionsTemplate.DebugTaskFileName,
+                StringComparison.Ordinal
             )
-            .Is.False();
+        );
     }
 
     [Test]
@@ -92,25 +88,16 @@ internal static class ScaffoldEndpointsTests
                 () => ScaffoldEndpoints.ScaffoldProject(dir, "MyPatch", null, error.Code)
             );
 
-            Assert
-                .ThatCollection(result.AgentFiles)
-                .Does.Contain(AgentInstructionsTemplate.DebugTaskFileName);
+            Expect.IsTrue(result.AgentFiles.Contains(AgentInstructionsTemplate.DebugTaskFileName));
             var debugTask = File.ReadAllText(
                 Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.DebugTaskFileName)
             );
-            Assert.That(debugTask.Contains(error.Code, StringComparison.Ordinal)).Is.True();
-            Assert.That(debugTask.Contains(error.Message, StringComparison.Ordinal)).Is.True();
-            Assert
-                .That(
-                    File.ReadAllText(
-                            Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.FileName)
-                        )
-                        .Contains(
-                            AgentInstructionsTemplate.DebugTaskFileName,
-                            StringComparison.Ordinal
-                        )
-                )
-                .Is.True();
+            Expect.IsTrue(debugTask.Contains(error.Code, StringComparison.Ordinal));
+            Expect.IsTrue(debugTask.Contains(error.Message, StringComparison.Ordinal));
+            Expect.IsTrue(
+                File.ReadAllText(Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.FileName))
+                    .Contains(AgentInstructionsTemplate.DebugTaskFileName, StringComparison.Ordinal)
+            );
         }
         finally
         {
@@ -128,14 +115,10 @@ internal static class ScaffoldEndpointsTests
             () => ScaffoldEndpoints.ScaffoldProject(dir, "MyPatch", null, "no-such-entry")
         );
 
-        Assert.ThatCollection(result.AgentFiles).Has.Count(1);
-        Assert
-            .That(
-                File.Exists(
-                    Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.DebugTaskFileName)
-                )
-            )
-            .Is.False();
+        Expect.AreEqual(1, result.AgentFiles.Count);
+        Expect.IsFalse(
+            File.Exists(Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.DebugTaskFileName))
+        );
     }
 
     [Test]
@@ -152,7 +135,7 @@ internal static class ScaffoldEndpointsTests
                 )
         );
 
-        Assert.That(result.Success).Is.False();
-        Assert.ThatCollection(result.AgentFiles).Is.Empty();
+        Expect.IsFalse(result.Success);
+        Expect.IsEmpty(result.AgentFiles);
     }
 }

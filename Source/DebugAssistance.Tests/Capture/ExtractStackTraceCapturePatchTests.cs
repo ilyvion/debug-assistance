@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using DebugAssistance.Capture;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Capture;
 
-[TestSuite]
-internal static class ExtractStackTraceCapturePatchTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class ExtractStackTraceCapturePatchTests
 {
     private static StackFrame[]? _capturedFrames;
 
@@ -88,18 +88,20 @@ internal static class ExtractStackTraceCapturePatchTests
         // Sanity check that this test actually reproduces the bug's shape before asserting the fix:
         // the live frame for a patched method resolves back to it via Harmony's own API, not by its
         // own (generated) Name or DeclaringType.
-        Assert
-            .That(Harmony.GetOriginalMethodFromStackframe(frames[0])?.Name)
-            .Is.EqualTo(nameof(SimulatedExtractStackTrace));
+        Expect.AreEqual(
+            nameof(SimulatedExtractStackTrace),
+            Harmony.GetOriginalMethodFromStackframe(frames[0])?.Name
+        );
 
         var result = ExtractStackTraceCapturePatch.SkipLoggingChainFrames(
             frames,
             SimulatedLoggingChainMethods
         );
 
-        Assert
-            .That(result[0].GetMethod()?.Name)
-            .Is.EqualTo(nameof(SkipsALeadingExtractStackTraceReplacementFrameToFindTheRealCaller));
+        Expect.AreEqual(
+            nameof(SkipsALeadingExtractStackTraceReplacementFrameToFindTheRealCaller),
+            result[0].GetMethod()?.Name
+        );
     }
 
     [Test]
@@ -110,20 +112,20 @@ internal static class ExtractStackTraceCapturePatchTests
         SimulatedLogError();
 
         var frames = _capturedFrames!;
-        Assert
-            .That(Harmony.GetOriginalMethodFromStackframe(frames[1])?.Name)
-            .Is.EqualTo(nameof(SimulatedLogError));
+        Expect.AreEqual(
+            nameof(SimulatedLogError),
+            Harmony.GetOriginalMethodFromStackframe(frames[1])?.Name
+        );
 
         var result = ExtractStackTraceCapturePatch.SkipLoggingChainFrames(
             frames,
             SimulatedLoggingChainMethods
         );
 
-        Assert
-            .That(result[0].GetMethod()?.Name)
-            .Is.EqualTo(
-                nameof(SkipsBothTheExtractStackTraceAndLogErrorReplacementFramesToFindTheRealCaller)
-            );
+        Expect.AreEqual(
+            nameof(SkipsBothTheExtractStackTraceAndLogErrorReplacementFramesToFindTheRealCaller),
+            result[0].GetMethod()?.Name
+        );
     }
 
     // The critical case: a caller that itself is a Harmony-patched method resolves, via
@@ -145,9 +147,10 @@ internal static class ExtractStackTraceCapturePatchTests
             SimulatedLoggingChainMethods
         );
 
-        Assert
-            .That(Harmony.GetOriginalMethodFromStackframe(result[0])?.Name)
-            .Is.EqualTo(nameof(SimulatedUnrelatedConsumerPatch));
+        Expect.AreEqual(
+            nameof(SimulatedUnrelatedConsumerPatch),
+            Harmony.GetOriginalMethodFromStackframe(result[0])?.Name
+        );
     }
 
     [Test]
@@ -158,7 +161,7 @@ internal static class ExtractStackTraceCapturePatchTests
 
         var result = ExtractStackTraceCapturePatch.SkipLoggingChainFrames(frames);
 
-        Assert.ThatCollection(result).Has.Count(frames.Length);
+        Expect.AreEqual(frames.Length, result.Length);
     }
 
     [Test]
@@ -169,7 +172,7 @@ internal static class ExtractStackTraceCapturePatchTests
             0
         );
 
-        Assert.That(result).Is.EqualTo("line1\nline2\nline3\n");
+        Expect.AreEqual("line1\nline2\nline3\n", result);
     }
 
     [Test]
@@ -180,7 +183,7 @@ internal static class ExtractStackTraceCapturePatchTests
             2
         );
 
-        Assert.That(result).Is.EqualTo("line3\n");
+        Expect.AreEqual("line3\n", result);
     }
 
     [Test]
@@ -191,6 +194,6 @@ internal static class ExtractStackTraceCapturePatchTests
             1
         );
 
-        Assert.That(result).Is.EqualTo("line2\nline3\n");
+        Expect.AreEqual("line2\nline3\n", result);
     }
 }

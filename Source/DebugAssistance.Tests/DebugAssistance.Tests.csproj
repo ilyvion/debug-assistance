@@ -3,26 +3,23 @@
         <UseLaboratory>true</UseLaboratory>
         <RootNamespace>DebugAssistance.Tests</RootNamespace>
         <AssemblyName>DebugAssistance.Tests</AssemblyName>
-        <OutputPath>../../Integrations/RimTestRedux/$(RimWorldVersion)/Assemblies</OutputPath>
     </PropertyGroup>
     <!--
-        Dev-only test assembly, built and run in-game via RimTest Redux (see
-        https://github.com/ilyvion/rimtest-redux). Its output is placed in
-        Integrations/RimTestRedux/<version>/Assemblies, which LoadFolders.xml only loads when
-        RimTest Redux (ilyvion.rimtestredux) is active, so launching DebugAssistance without
-        RimTest Redux never touches this assembly.
+        Dev-only test assembly, run in-game via DevTools (https://github.com/SmashPhil/DevTools).
+        It builds into the same <version>/Assemblies folder as the mod assembly, next to the
+        DevTools.dll that the DevTools reference below also builds into that folder.
 
         It's listed in DebugAssistance.sln so it always builds locally (default Configuration is
         Debug, see .vscode/build_config.sh), but DebugAssistance.sln deliberately omits a
         Release|Any CPU.Build.0 line for this project's GUID, so a Release-configuration build
-        (what CI/release always use, per rimworld-utils' build_mod.yml) skips building it
-        entirely; its output never lands in a shipped release.
+        (what CI/release always use, per rimworld-utils' build_mod.yml) skips building it, and
+        DevTools, entirely; neither DLL lands in a shipped release.
     -->
     <!--
-        Without the RimTestRedux reference (see below), this project has no Publicize items of
-        its own, so Krafs.Publicizer's generated IgnoresAccessChecksToAttribute merely shadows
-        the one already made public inside the referenced DebugAssistance assembly; CS0436
-        is harmless here.
+        Without the DevTools reference (see below), this project has no Publicize items of its
+        own, so Krafs.Publicizer's generated IgnoresAccessChecksToAttribute merely shadows the
+        one already made public inside the referenced DebugAssistance assembly; CS0436 is
+        harmless here.
     -->
     <PropertyGroup Condition="'$(RimWorldVersion)' != '1.6'">
         <NoWarn>$(NoWarn);CS0436</NoWarn>
@@ -34,15 +31,25 @@
         </ProjectReference>
     </ItemGroup>
     <!--
-        RimTest Redux only supports RimWorld 1.6, so for any other RimWorldVersion this project
-        builds as an empty assembly: both the test sources and the RimTestRedux reference are
-        excluded below.
+        DevTools only supports RimWorld 1.6, so for any other RimWorldVersion this project builds
+        as an empty assembly: both the test sources and the DevTools reference are excluded
+        below. DevTools' own OutDir is relative to its clone location, so it's redirected to this
+        mod's 1.6/Assemblies folder.
     -->
     <ItemGroup Condition="'$(RimWorldVersion)' == '1.6'">
-        <ProjectReference Include="$(ProjectDependenciesBasePath)\RimTest\Source\RimTestRedux\RimTestRedux.csproj">
+        <ProjectReference
+            Include="$(ProjectDependenciesBasePath)\Third-Party\DevTools\DevTools\DevTools.csproj"
+            AdditionalProperties="OutDir=$(MSBuildThisFileDirectory)..\..\1.6\Assemblies\"
+        >
             <CopyLocal>False</CopyLocal>
             <Private>false</Private>
         </ProjectReference>
+        <!--
+            DevTools' transitive Lib.Harmony.Ref reference assembly lacks the IsExternalInit type
+            that the DebugAssistance assembly's init-only DTO properties bind to in the full
+            Lib.Harmony 0Harmony, so it's kept out of this project's compile references.
+        -->
+        <PackageReference Include="Lib.Harmony.Ref" Version="2.4.2" ExcludeAssets="all" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.6'">
         <Compile Remove="**/*.cs" />

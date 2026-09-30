@@ -1,12 +1,12 @@
 using System.Reflection.Emit;
 using DebugAssistance.Capture;
 using DebugAssistance.Decompilation;
-using RimTestRedux;
+using DevTools.Testing;
 
 namespace DebugAssistance.Tests.Decompilation;
 
-[TestSuite]
-internal static class FrameDecompilerTests
+[TestFixture(TestType.MainMenu)]
+internal sealed class FrameDecompilerTests
 {
     private readonly record struct Fixture(
         string AssemblyPath,
@@ -123,11 +123,11 @@ internal static class FrameDecompilerTests
     {
         List<(int Offset, int Line)> points = [(0, 10), (5, 11), (12, 12)];
 
-        Assert.That(FrameDecompiler.FindHighlightLine(points, 5)!.Value).Is.EqualTo(11);
+        Expect.AreEqual(11, FrameDecompiler.FindHighlightLine(points, 5)!.Value);
         // Offset 7 falls strictly between two recorded points — it still belongs to whichever
         // statement most recently started (11), not the next one (12).
-        Assert.That(FrameDecompiler.FindHighlightLine(points, 7)!.Value).Is.EqualTo(11);
-        Assert.That(FrameDecompiler.FindHighlightLine(points, 20)!.Value).Is.EqualTo(12);
+        Expect.AreEqual(11, FrameDecompiler.FindHighlightLine(points, 7)!.Value);
+        Expect.AreEqual(12, FrameDecompiler.FindHighlightLine(points, 20)!.Value);
     }
 
     [Test]
@@ -135,7 +135,7 @@ internal static class FrameDecompilerTests
     {
         List<(int Offset, int Line)> points = [(4, 10)];
 
-        Assert.That(FrameDecompiler.FindHighlightLine(points, 0) is null).Is.True();
+        Expect.IsTrue(FrameDecompiler.FindHighlightLine(points, 0) is null);
     }
 
     [Test]
@@ -154,11 +154,12 @@ internal static class FrameDecompilerTests
 
         AssertSucceeded(statement1Result);
         AssertSucceeded(statement2Result);
-        Assert
-            .That(statement1Result.HighlightLine!.Value)
-            .Is.LessThan(statement2Result.HighlightLine!.Value);
-        Assert.That(statement1Result.Code!.Contains("AddOne", StringComparison.Ordinal)).Is.True();
-        Assert.That(statement1Result.AssemblyPath).Is.EqualTo(assembly.Location);
+        Expect.LessThan(
+            statement1Result.HighlightLine!.Value,
+            statement2Result.HighlightLine!.Value
+        );
+        Expect.IsTrue(statement1Result.Code!.Contains("AddOne", StringComparison.Ordinal));
+        Expect.AreEqual(assembly.Location, statement1Result.AssemblyPath);
     }
 
     [Test]
@@ -178,9 +179,7 @@ internal static class FrameDecompilerTests
 
         AssertSucceeded(atStatement1);
         AssertSucceeded(midStatement1);
-        Assert
-            .That(midStatement1.HighlightLine!.Value)
-            .Is.EqualTo(atStatement1.HighlightLine!.Value);
+        Expect.AreEqual(atStatement1.HighlightLine!.Value, midStatement1.HighlightLine!.Value);
     }
 
     // A PDB-reported file:line is display-only metadata and must never drive the
@@ -209,9 +208,7 @@ internal static class FrameDecompilerTests
 
         AssertSucceeded(withoutFileInfo);
         AssertSucceeded(withFileInfo);
-        Assert
-            .That(withFileInfo.HighlightLine!.Value)
-            .Is.EqualTo(withoutFileInfo.HighlightLine!.Value);
+        Expect.AreEqual(withoutFileInfo.HighlightLine!.Value, withFileInfo.HighlightLine!.Value);
     }
 
     // A tab renders at whatever (often huge) width the game's own font/skin gives it, so the
@@ -229,7 +226,7 @@ internal static class FrameDecompilerTests
         );
 
         AssertSucceeded(result);
-        Assert.That(result.Code!.Contains('\t', StringComparison.Ordinal)).Is.False();
+        Expect.IsFalse(result.Code!.Contains('\t', StringComparison.Ordinal));
     }
 
     [Test]
@@ -243,7 +240,7 @@ internal static class FrameDecompilerTests
         _ = FrameDecompiler.Decompile(frame);
         _ = FrameDecompiler.Decompile(frame);
 
-        Assert.That(FrameDecompiler.DecompileInvocationCountForTests).Is.EqualTo(1);
+        Expect.AreEqual(1, FrameDecompiler.DecompileInvocationCountForTests);
     }
 
     [Test]
@@ -261,7 +258,7 @@ internal static class FrameDecompilerTests
 
         var result = FrameDecompiler.Decompile(frame);
 
-        Assert.That(result.Succeeded).Is.False();
+        Expect.IsFalse(result.Succeeded);
     }
 
     [Test]
@@ -282,8 +279,8 @@ internal static class FrameDecompilerTests
 
         var result = FrameDecompiler.Decompile(frame);
 
-        Assert.That(result.Succeeded).Is.False();
-        Assert.That(string.IsNullOrEmpty(result.Error)).Is.False();
+        Expect.IsFalse(result.Succeeded);
+        Expect.IsFalse(string.IsNullOrEmpty(result.Error));
     }
 
     // Regression test for a hot patch that shows up in a captured frame's patch list: its patch
@@ -297,15 +294,15 @@ internal static class FrameDecompilerTests
         FrameDecompiler.ResetCacheForTests();
         var fixture = BuildFixture();
         var assembly = DebugAssistanceMod.LiveAssemblyLoader.Load(fixture.AssemblyPath).Assembly;
-        Assert.That(string.IsNullOrEmpty(assembly.Location)).Is.True();
+        Expect.IsTrue(string.IsNullOrEmpty(assembly.Location));
         var method = assembly.GetType(fixture.TypeName)!.GetMethod(fixture.MethodName)!;
         var patch = new CapturedPatchFrame("ilyvion.debugassistance.hotpatch", "prefix", method);
 
         var result = FrameDecompiler.Decompile(patch);
 
         AssertSucceeded(result);
-        Assert.That(result.AssemblyPath).Is.EqualTo(fixture.AssemblyPath);
-        Assert.That(result.Code!.Contains("AddOne", StringComparison.Ordinal)).Is.True();
+        Expect.AreEqual(fixture.AssemblyPath, result.AssemblyPath);
+        Expect.IsTrue(result.Code!.Contains("AddOne", StringComparison.Ordinal));
     }
 
     // Builds the same single-type/single-method shape BuildFixture does, at a caller-chosen path
@@ -362,19 +359,19 @@ internal static class FrameDecompilerTests
             new CapturedPatchFrame("ilyvion.debugassistance.hotpatch", "prefix", firstMethod)
         );
         AssertSucceeded(firstResult);
-        Assert.That(firstResult.Code!.Contains("+ 1", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(firstResult.Code!.Contains("+ 1", StringComparison.Ordinal));
 
         File.Delete(path);
         BuildReloadableFixtureAt(path, constant: 2);
         var reloaded = DebugAssistanceMod.LiveAssemblyLoader.Load(path);
         var reloadedMethod = reloaded.Assembly.GetType("Fixture.Target")!.GetMethod("AddConstant")!;
-        Assert.That(reloadedMethod.MetadataToken).Is.EqualTo(firstMethod.MetadataToken);
+        Expect.AreEqual(firstMethod.MetadataToken, reloadedMethod.MetadataToken);
 
         var staleResult = FrameDecompiler.Decompile(
             new CapturedPatchFrame("ilyvion.debugassistance.hotpatch", "prefix", reloadedMethod)
         );
         AssertSucceeded(staleResult);
-        Assert.That(staleResult.Code!.Contains("+ 1", StringComparison.Ordinal)).Is.True();
+        Expect.IsTrue(staleResult.Code!.Contains("+ 1", StringComparison.Ordinal));
 
         var countBeforeInvalidation = FrameDecompiler.DecompileInvocationCountForTests;
         FrameDecompiler.InvalidateCacheForAssemblyLocation(path);
@@ -383,10 +380,11 @@ internal static class FrameDecompilerTests
             new CapturedPatchFrame("ilyvion.debugassistance.hotpatch", "prefix", reloadedMethod)
         );
         AssertSucceeded(freshResult);
-        Assert.That(freshResult.Code!.Contains("+ 2", StringComparison.Ordinal)).Is.True();
-        Assert
-            .That(FrameDecompiler.DecompileInvocationCountForTests)
-            .Is.EqualTo(countBeforeInvalidation + 1);
+        Expect.IsTrue(freshResult.Code!.Contains("+ 2", StringComparison.Ordinal));
+        Expect.AreEqual(
+            countBeforeInvalidation + 1,
+            FrameDecompiler.DecompileInvocationCountForTests
+        );
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -410,7 +408,7 @@ internal static class FrameDecompilerTests
         var result = FrameDecompiler.Decompile(patch);
 
         AssertSucceeded(result);
-        Assert.That(result.HighlightLine is null).Is.True();
+        Expect.IsTrue(result.HighlightLine is null);
     }
 
     // Regression test: a CapturedPatchFrame captured before a player reloaded their hot-patch
@@ -448,7 +446,7 @@ internal static class FrameDecompilerTests
         // shows the reloaded build's content ("+ 2"), not the stale generation's, regardless of
         // which generation's MethodBase resolved it.
         AssertSucceeded(result);
-        Assert.That(result.AssemblyPath).Is.EqualTo(path);
-        Assert.That(result.Code!.Contains("+ 2", StringComparison.Ordinal)).Is.True();
+        Expect.AreEqual(path, result.AssemblyPath);
+        Expect.IsTrue(result.Code!.Contains("+ 2", StringComparison.Ordinal));
     }
 }
