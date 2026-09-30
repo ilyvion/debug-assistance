@@ -7,16 +7,18 @@ namespace DebugAssistance.Tests.HotPatch;
 internal static class PatchAttributeScannerTests
 {
 #pragma warning disable IDE0060 // Remove unused parameter -- only its type matters to the test
-    private sealed class TargetMethods
+    private sealed class Targets
     {
-        public TargetMethods() { }
+        public Targets() { }
 
         public static void Foo(int x) { }
 
         public static void Bar() { }
+
+        public static int Baz => 0;
     }
 
-    [HarmonyPatch(typeof(TargetMethods), nameof(TargetMethods.Foo))]
+    [HarmonyPatch(typeof(Targets), nameof(Targets.Foo))]
     private static class ClassLevelPatches
     {
         [HarmonyPrefix]
@@ -38,7 +40,7 @@ internal static class PatchAttributeScannerTests
         internal static void NotAPatchMethod() { }
     }
 
-    [HarmonyPatch(typeof(TargetMethods), MethodType.Constructor)]
+    [HarmonyPatch(typeof(Targets), MethodType.Constructor)]
     private static class ConstructorTargetPatch
     {
         [HarmonyPrefix]
@@ -47,16 +49,78 @@ internal static class PatchAttributeScannerTests
 
     private static class MethodLevelPatch
     {
-        [HarmonyPatch(typeof(TargetMethods), nameof(TargetMethods.Bar))]
+        [HarmonyPatch(typeof(Targets), nameof(Targets.Bar))]
         [HarmonyPrefix]
         internal static bool Prefix() => true;
     }
 
     private static class UnresolvableTargetPatch
     {
-        [HarmonyPatch(typeof(TargetMethods), "DoesNotExist")]
+        [HarmonyPatch(typeof(Targets), "DoesNotExist")]
         [HarmonyPrefix]
         internal static bool Prefix() => true;
+    }
+
+    [HarmonyPatch(typeof(Targets), nameof(Targets.Bar))]
+    private static class NameOnlyPatch
+    {
+        internal static void Postfix() { }
+    }
+
+    [HarmonyPatch(typeof(Targets), nameof(Targets.Baz), MethodType.Getter)]
+    private static class GetterTargetPatch
+    {
+        internal static void Postfix() { }
+    }
+
+    [HarmonyPatch]
+    private static class TargetMethodPatch
+    {
+        internal static MethodInfo TargetMethod() => AccessTools.Method(typeof(Targets), "Foo");
+
+        internal static void Prefix() { }
+
+        [HarmonyPostfix]
+        internal static void AttributedPostfix() { }
+    }
+
+    [HarmonyPatch]
+    private static class AttributedTargetMethodPatch
+    {
+        [HarmonyTargetMethod]
+        internal static MethodInfo Target() => AccessTools.Method(typeof(Targets), "Bar");
+
+        internal static void Prefix() { }
+    }
+
+    [HarmonyPatch]
+    private static class TargetMethodsPatch
+    {
+        internal static IEnumerable<MethodBase> TargetMethods() =>
+            [
+                AccessTools.Method(typeof(Targets), "Foo"),
+                AccessTools.Method(typeof(Targets), "Bar"),
+            ];
+
+        internal static void Prefix() { }
+
+        internal static void Postfix() { }
+    }
+
+    [HarmonyPatch]
+    private static class NullTargetMethodPatch
+    {
+        internal static MethodBase? TargetMethod() => null;
+
+        internal static void Prefix() { }
+    }
+
+    [HarmonyPatch(typeof(Targets), nameof(Targets.Bar))]
+    private static class TargetMethodWithNamedTargetPatch
+    {
+        internal static MethodInfo TargetMethod() => AccessTools.Method(typeof(Targets), "Foo");
+
+        internal static void Prefix() { }
     }
 
     private static List<DiscoveredPatch> ScanThisAssembly() =>
@@ -72,7 +136,7 @@ internal static class PatchAttributeScannerTests
     public static void ScanFindsAllFourAttributedMethodsOnAClassLevelTarget()
     {
         var discovered = DiscoveredFrom(typeof(ClassLevelPatches));
-        var fooMethod = typeof(TargetMethods).GetMethod(nameof(TargetMethods.Foo));
+        var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
 
         Assert.ThatCollection(discovered).Has.Count(4);
         var patchTypes = discovered.Select(d => d.PatchType).ToList();
@@ -98,7 +162,7 @@ internal static class PatchAttributeScannerTests
     public static void ScanResolvesAConstructorTarget()
     {
         var discovered = DiscoveredFrom(typeof(ConstructorTargetPatch));
-        var constructor = typeof(TargetMethods).GetConstructor(Type.EmptyTypes);
+        var constructor = typeof(Targets).GetConstructor(Type.EmptyTypes);
 
         Assert.ThatCollection(discovered).Has.Count(1);
         Assert.That(discovered[0].Target == constructor).Is.True();
@@ -109,7 +173,7 @@ internal static class PatchAttributeScannerTests
     public static void ScanMergesAMethodLevelHarmonyPatchAttributeWithNoClassLevelOne()
     {
         var discovered = DiscoveredFrom(typeof(MethodLevelPatch));
-        var barMethod = typeof(TargetMethods).GetMethod(nameof(TargetMethods.Bar));
+        var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
 
         Assert.ThatCollection(discovered).Has.Count(1);
         Assert.That(discovered[0].Target == barMethod).Is.True();
@@ -119,6 +183,97 @@ internal static class PatchAttributeScannerTests
     public static void ScanSkipsAPatchWhoseTargetDoesNotResolve()
     {
         var discovered = DiscoveredFrom(typeof(UnresolvableTargetPatch));
+
+        Assert.ThatCollection(discovered).Has.Count(0);
+    }
+
+    [Test]
+    public static void ScanFindsAPatchMethodRecognizedOnlyByItsName()
+    {
+        var discovered = DiscoveredFrom(typeof(NameOnlyPatch));
+        var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
+
+        Assert.ThatCollection(discovered).Has.Count(1);
+        Assert.That(discovered[0].Target == barMethod).Is.True();
+        Assert.That(discovered[0].PatchType).Is.EqualTo(OnTheFlyPatchType.Postfix);
+    }
+
+    [Test]
+    public static void ScanResolvesAPropertyGetterTarget()
+    {
+        var discovered = DiscoveredFrom(typeof(GetterTargetPatch));
+        var getter = typeof(Targets).GetProperty(nameof(Targets.Baz)).GetGetMethod();
+
+        Assert.ThatCollection(discovered).Has.Count(1);
+        Assert.That(discovered[0].Target == getter).Is.True();
+    }
+
+    [Test]
+    public static void ScanTargetsEveryPatchMethodAtWhatTargetMethodReturns()
+    {
+        var discovered = DiscoveredFrom(typeof(TargetMethodPatch));
+        var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
+
+        Assert.ThatCollection(discovered).Has.Count(2);
+        Assert.That(discovered.All(d => d.Target == fooMethod)).Is.True();
+        Assert
+            .That(
+                discovered.Any(d =>
+                    d.PatchMethod.Name == "Prefix" && d.PatchType == OnTheFlyPatchType.Prefix
+                )
+            )
+            .Is.True();
+        Assert
+            .That(
+                discovered.Any(d =>
+                    d.PatchMethod.Name == "AttributedPostfix"
+                    && d.PatchType == OnTheFlyPatchType.Postfix
+                )
+            )
+            .Is.True();
+    }
+
+    [Test]
+    public static void ScanResolvesAHarmonyTargetMethodAttributedMethod()
+    {
+        var discovered = DiscoveredFrom(typeof(AttributedTargetMethodPatch));
+        var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
+
+        Assert.ThatCollection(discovered).Has.Count(1);
+        Assert.That(discovered[0].Target == barMethod).Is.True();
+    }
+
+    [Test]
+    public static void ScanDiscoversEachPatchMethodForEveryTargetMethodsResult()
+    {
+        var discovered = DiscoveredFrom(typeof(TargetMethodsPatch));
+        var fooMethod = typeof(Targets).GetMethod(nameof(Targets.Foo));
+        var barMethod = typeof(Targets).GetMethod(nameof(Targets.Bar));
+
+        Assert.ThatCollection(discovered).Has.Count(4);
+        foreach (var target in new[] { fooMethod, barMethod })
+        {
+            foreach (var patchType in new[] { OnTheFlyPatchType.Prefix, OnTheFlyPatchType.Postfix })
+            {
+                Assert
+                    .That(discovered.Any(d => d.Target == target && d.PatchType == patchType))
+                    .Is.True();
+            }
+        }
+    }
+
+    [Test]
+    public static void ScanSkipsAClassWhoseTargetMethodReturnsNull()
+    {
+        var discovered = DiscoveredFrom(typeof(NullTargetMethodPatch));
+
+        Assert.ThatCollection(discovered).Has.Count(0);
+    }
+
+    [Test]
+    public static void ScanSkipsAClassCombiningTargetMethodWithANamedHarmonyPatchTarget()
+    {
+        var discovered = DiscoveredFrom(typeof(TargetMethodWithNamedTargetPatch));
 
         Assert.ThatCollection(discovered).Has.Count(0);
     }

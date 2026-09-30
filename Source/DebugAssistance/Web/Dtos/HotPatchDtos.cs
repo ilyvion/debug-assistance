@@ -170,8 +170,8 @@ internal sealed record MethodRefDto
     public required int MetadataToken { get; init; }
 }
 
-// One method PatchAttributeScanner found already carrying a resolvable [HarmonyPatch] target plus
-// a [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer] attribute -- the same
+// One Prefix/Postfix/Transpiler/Finalizer patch method PatchAttributeScanner found together with
+// the target its [HarmonyPatch] attribute(s) or TargetMethod/TargetMethods resolve to -- the same
 // Target/PatchMethod/PatchType shape ApplyPatchRequestDto expects, so applying one of these is a
 // direct pass-through to /api/hotpatch/apply. Excluded is true when DiscoveredPatchExclusions
 // excludes it from sync loads of its assembly's path.

@@ -88,7 +88,8 @@ internal static class AgentInstructionsTemplate
                 + "automatically a few seconds after it finishes; `list_loaded_assemblies` shows "
                 + "the generation now loaded and the latest automatic reload's result, including any "
                 + "error. Each load removes the patches the previous build applied and applies every "
-                + "patch the new build declares with `[HarmonyPatch]` attributes."
+                + "patch the new build declares with `[HarmonyPatch]` attributes or "
+                + "`TargetMethod`/`TargetMethods`."
         );
         _ = sb.AppendLine(
             "4. Ask the user to make the game run the code you want to observe, and wait for them "

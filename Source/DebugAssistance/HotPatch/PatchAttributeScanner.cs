@@ -1,79 +1,115 @@
 namespace DebugAssistance.HotPatch;
 
-// One [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer]-attributed method
-// found by Scan below, together with the target method its [HarmonyPatch] attribute(s) (class-
-// level, method-level, or both, merged the same way Harmony itself merges them) resolve to.
+// One Prefix/Postfix/Transpiler/Finalizer patch method found by Scan below (by [HarmonyPrefix]-
+// style attribute or by name, as Harmony recognizes them), together with the target method its
+// class's TargetMethod/TargetMethods or its [HarmonyPatch] attribute(s) (class-level,
+// method-level, or both, merged the same way Harmony itself merges them) resolve to.
 internal sealed record DiscoveredPatch(
     MethodBase Target,
     MethodInfo PatchMethod,
     OnTheFlyPatchType PatchType
 );
 
-// Finds every Harmony-attributed patch method already annotated in a hot-patch assembly, so a
-// project built from a previous scaffold (or hand-written the same way) can be offered to the
-// player as a checklist of pre-configured target/patch method/patch type combinations right after
-// loading, instead of requiring each one to be picked by hand through the target- and
-// patch-method pickers. Mirrors the class+method attribute merge HarmonyLib's own
-// PatchClassProcessor performs (HarmonyMethod.Merge of GetFromType then GetFromMethod), but
-// PatchClassProcessor's own patchMethods/AttributePatch fields are internal to HarmonyLib and
-// can't be reused directly from here.
+// Finds every Harmony patch method already declared in a hot-patch assembly, so a project built
+// from a previous scaffold (or hand-written the same way) can be offered to the player as a
+// checklist of pre-configured target/patch method/patch type combinations right after loading,
+// instead of requiring each one to be picked by hand through the target- and patch-method
+// pickers. Each type goes through HarmonyLib's own PatchClassProcessor, so patch methods and
+// their targets are resolved exactly as Harmony's PatchAll would resolve them.
 internal static class PatchAttributeScanner
 {
+    // Handed to TargetMethod/TargetMethods methods that take a Harmony parameter; the instance
+    // whose id every discovered patch is later applied under.
+    private static readonly Harmony ScanHarmony = new(HotPatchManager.HarmonyId);
+
     internal static List<DiscoveredPatch> Scan(Assembly assembly)
     {
         List<DiscoveredPatch> results = [];
         foreach (var type in MethodBrowser.GetLoadableTypes(assembly))
         {
-            var containerInfo = HarmonyMethod.Merge(HarmonyMethodExtensions.GetFromType(type));
-            foreach (var method in AccessTools.GetDeclaredMethods(type))
+            try
             {
-                if (DetectPatchType(method) is not { } patchType)
-                {
-                    continue;
-                }
-
-                var methodInfo = HarmonyMethod.Merge(HarmonyMethodExtensions.GetFromMethod(method));
-                var merged = containerInfo.Merge(methodInfo);
-                if (ResolveOriginalMethod(merged) is not { } target)
-                {
-                    continue;
-                }
-
-                results.Add(new DiscoveredPatch(target, method, patchType));
+                results.AddRange(ScanType(type));
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(
+                    $"[DebugAssistance] Skipping {type.FullName} while scanning for Harmony patches, its patches could not be resolved: {ex}"
+                );
             }
         }
         return results;
     }
 
-    private static OnTheFlyPatchType? DetectPatchType(MethodInfo method) =>
-        method switch
+    private static IEnumerable<DiscoveredPatch> ScanType(Type type)
+    {
+        // [HarmonyPatchAll] patches every method of its declared type, which isn't offered as
+        // discovered patches.
+        if (type.IsDefined(typeof(HarmonyPatchAll), inherit: true))
         {
-            _ when method.GetCustomAttribute<HarmonyPrefix>() is not null =>
-                OnTheFlyPatchType.Prefix,
-            _ when method.GetCustomAttribute<HarmonyPostfix>() is not null =>
-                OnTheFlyPatchType.Postfix,
-            _ when method.GetCustomAttribute<HarmonyTranspiler>() is not null =>
-                OnTheFlyPatchType.Transpiler,
-            _ when method.GetCustomAttribute<HarmonyFinalizer>() is not null =>
-                OnTheFlyPatchType.Finalizer,
+            return [];
+        }
+
+        var processor = new PatchClassProcessor(ScanHarmony, type);
+        List<(AttributePatch Patch, OnTheFlyPatchType PatchType)> patchMethods =
+        [
+            .. processor.patchMethods.SelectMany(patch =>
+                ToOnTheFlyPatchType(patch.type) is { } patchType
+                    ? [(patch, patchType)]
+                    : Array.Empty<(AttributePatch, OnTheFlyPatchType)>()
+            ),
+        ];
+        if (patchMethods.Count == 0)
+        {
+            return [];
+        }
+
+        var bulkTargets = processor.GetBulkMethods();
+        if (bulkTargets.Count == 0)
+        {
+            return patchMethods.SelectMany(entry =>
+                ResolveOriginalMethod(entry.Patch.info) is { } target
+                    ? [new DiscoveredPatch(target, entry.Patch.info.method, entry.PatchType)]
+                    : Array.Empty<DiscoveredPatch>()
+            );
+        }
+
+        // Harmony refuses to patch a class that pairs TargetMethod/TargetMethods with a
+        // [HarmonyPatch] naming its own target.
+        return patchMethods.Any(entry => NamesOwnTarget(entry.Patch.info))
+            ? throw new ArgumentException(
+                "TargetMethod/TargetMethods cannot be combined with a [HarmonyPatch] that names a method, method type, or argument types"
+            )
+            : bulkTargets.SelectMany(target =>
+                patchMethods.Select(entry => new DiscoveredPatch(
+                    target,
+                    entry.Patch.info.method,
+                    entry.PatchType
+                ))
+            );
+    }
+
+    private static OnTheFlyPatchType? ToOnTheFlyPatchType(HarmonyPatchType? patchType) =>
+        patchType switch
+        {
+            HarmonyPatchType.Prefix => OnTheFlyPatchType.Prefix,
+            HarmonyPatchType.Postfix => OnTheFlyPatchType.Postfix,
+            HarmonyPatchType.Transpiler => OnTheFlyPatchType.Transpiler,
+            HarmonyPatchType.Finalizer => OnTheFlyPatchType.Finalizer,
+            HarmonyPatchType.All
+            or HarmonyPatchType.ReversePatch
+            or HarmonyPatchType.InnerPrefix
+            or HarmonyPatchType.InnerPostfix
+            or null => null,
             _ => null,
         };
 
-    // Only the two MethodType cases the target-method picker and ProjectScaffolder's own generated
-    // [HarmonyPatch] attribute ever produce (Normal and Constructor) -- HarmonyLib's own
-    // PatchTools.GetOriginalMethod handles many more (getters/setters/enumerators/operators/...),
-    // but that method is internal to HarmonyLib and can't be called from here. A patch attributed
-    // with one of those other MethodTypes, or with no declaring type at all, is silently skipped
-    // rather than offered with a target we can't actually resolve.
+    private static bool NamesOwnTarget(HarmonyMethod info) =>
+        info.methodName is not null
+        || (info.methodType is { } methodType && methodType != MethodType.Normal)
+        || info.argumentTypes is not null;
+
+    // A patch with no declaring type has no target to resolve.
     private static MethodBase? ResolveOriginalMethod(HarmonyMethod info) =>
-        info switch
-        {
-            { declaringType: null } => null,
-            { methodType: null or MethodType.Normal, methodName: null or "" } => null,
-            { declaringType: { } declaringType, methodType: null or MethodType.Normal } =>
-                AccessTools.DeclaredMethod(declaringType, info.methodName, info.argumentTypes),
-            { declaringType: { } declaringType, methodType: MethodType.Constructor } =>
-                AccessTools.DeclaredConstructor(declaringType, info.argumentTypes),
-            _ => null,
-        };
+        info.declaringType is null ? null : info.GetOriginalMethod();
 }

@@ -61,7 +61,8 @@ internal static class McpHotPatchTools
                 "load_assembly",
                 "Loads (or reloads) a patch assembly from disk and syncs its patches: patches applied "
                     + "from an earlier build of the same file are removed, every patch the new build "
-                    + "declares with [HarmonyPatch] attributes is applied, and patches applied by hand "
+                    + "declares with [HarmonyPatch] attributes or TargetMethod/TargetMethods is applied, "
+                    + "and patches applied by hand "
                     + "with apply_patch are re-applied to the new build's method of the same name and "
                     + "parameters. The result lists what was replaced, added, removed, and couldn't be "
                     + "carried over, plus logSequenceBeforeLoad for use with get_recent_log.",
@@ -111,7 +112,8 @@ internal static class McpHotPatchTools
             new(
                 "apply_patch",
                 "Applies a method from a loaded patch assembly as a patch of a target method. Patches "
-                    + "declared with [HarmonyPatch] attributes are applied by load_assembly already; "
+                    + "declared with [HarmonyPatch] attributes or TargetMethod/TargetMethods are applied "
+                    + "by load_assembly already; "
                     + "use this for methods without them.",
                 Object(
                     P("target", Method("The method to patch."), required: true),
@@ -173,7 +175,8 @@ internal static class McpHotPatchTools
             new(
                 "remove_patches",
                 "Removes applied patches. A removed patch that its assembly declares with [HarmonyPatch] "
-                    + "attributes is also left out when that assembly is reloaded later.",
+                    + "attributes or TargetMethod/TargetMethods is also left out when that assembly is "
+                    + "reloaded later.",
                 Object(
                     P(
                         "patchIds",

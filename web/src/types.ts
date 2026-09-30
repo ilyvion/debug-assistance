@@ -147,8 +147,8 @@ export interface MethodSearchScope {
     typeFullName?: string;
 }
 
-// One method PatchAttributeScanner found already carrying a resolvable [HarmonyPatch] target plus
-// a [HarmonyPrefix]/[HarmonyPostfix]/[HarmonyTranspiler]/[HarmonyFinalizer] attribute -- the same
+// One Prefix/Postfix/Transpiler/Finalizer patch method PatchAttributeScanner found together with
+// the target its [HarmonyPatch] attribute(s) or TargetMethod/TargetMethods resolve to -- the same
 // target/patchMethod/patchType shape applyHotPatch expects, so applying one is a direct
 // pass-through to it. excluded is true when the player left it out earlier, so sync loads of its
 // assembly skip it.
