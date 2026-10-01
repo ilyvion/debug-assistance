@@ -88,6 +88,16 @@ describe('ActiveProbeList', () => {
         );
     });
 
+    it('flags a probe that stopped because it failed', async () => {
+        const wrapper = await mountList([
+            probe('a', { isActive: false, capReason: 'Failed' }),
+        ]);
+
+        expect(wrapper.find('.probe-capped').text()).toBe(
+            'HotPatch.ProbeStoppedOnFailure',
+        );
+    });
+
     it('shows a fetch failure', async () => {
         vi.mocked(fetchActiveProbes).mockRejectedValueOnce(
             new Error('server unreachable'),

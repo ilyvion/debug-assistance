@@ -151,7 +151,22 @@ internal sealed class ProbeManager
             return;
         }
 
-        RecordInvocation(probe);
+        // A failure here would otherwise propagate into the probed method itself, so the probe
+        // turns itself off instead.
+        try
+        {
+            RecordInvocation(probe);
+        }
+        catch (Exception ex)
+        {
+            if (probe.TryDeactivate(ProbeCapReason.Failed))
+            {
+                probe.OwningHarmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);
+                Log.Error(
+                    $"[DebugAssistance] The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
+                );
+            }
+        }
     }
 #pragma warning restore IDE0051
 

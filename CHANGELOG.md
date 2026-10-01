@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A probe that runs into a problem while recording a call now stops itself and logs the problem, instead of making the probed method throw on every call. The Active probes panel shows that it stopped because it failed.
+
 ## [0.3.0] - 2026-10-11
 
 ### Added

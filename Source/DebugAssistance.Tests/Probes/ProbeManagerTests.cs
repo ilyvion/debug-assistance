@@ -130,4 +130,34 @@ internal sealed class ProbeManagerTests
 
         _ = manager.RemoveProbe(first!.Id);
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void FailingRecordTarget() { }
+
+    [Test]
+    [ErrorsAllowed("The probe on .* failed and was stopped")]
+    public static void AFailureWhileRecordingAHitStopsTheProbeWithoutBreakingTheProbedMethod()
+    {
+        var manager = new ProbeManager(
+            new ProbeHitStore(() => throw new InvalidOperationException("test failure")),
+            "test.debugassistance.probemanagertests.failingrecord",
+            maxInvocations: () => 1000
+        );
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(FailingRecordTarget));
+
+        var (probe, error) = manager.AddProbe(target);
+        Expect.IsTrue(error is null);
+
+        FailingRecordTarget();
+
+        Expect.IsFalse(probe!.IsActive);
+        Expect.AreEqual(ProbeCapReason.Failed, probe.CapReason);
+        Expect.AreEqual(1L, probe.TotalInvocationCount);
+
+        // Already unpatched, so this call never reaches the shared prefix at all.
+        FailingRecordTarget();
+        Expect.AreEqual(1L, probe.TotalInvocationCount);
+
+        _ = manager.RemoveProbe(probe.Id);
+    }
 }

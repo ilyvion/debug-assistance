@@ -313,7 +313,7 @@ export interface ActiveProbe {
     totalInvocationCount: number;
     uniqueHitCount: number;
     isActive: boolean;
-    capReason: 'None' | 'InvocationCapReached' | 'ManuallyRemoved';
+    capReason: 'None' | 'InvocationCapReached' | 'ManuallyRemoved' | 'Failed';
 }
 
 export interface AddProbeResult {

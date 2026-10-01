@@ -75,7 +75,11 @@ defineExpose({ refresh });
                         v-if="!probe.isActive"
                         class="status warning probe-capped"
                     >
-                        {{ t('HotPatch.ProbeCapReached') }}
+                        {{
+                            probe.capReason === 'Failed'
+                                ? t('HotPatch.ProbeStoppedOnFailure')
+                                : t('HotPatch.ProbeCapReached')
+                        }}
                     </p>
                     <button
                         type="button"
