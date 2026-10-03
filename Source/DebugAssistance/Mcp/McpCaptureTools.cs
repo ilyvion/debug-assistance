@@ -39,9 +39,11 @@ internal static class McpCaptureTools
                 "Gets one captured error in full: message, raw stack trace, each stack frame (its "
                     + "resolved mod and assembly, the Harmony patches applied to its method, and a "
                     + "patchTarget method reference usable with add_probe, apply_patch, etc.), and its "
-                    + "inner exceptions (innerCauses) with their own frames.",
+                    + "inner exceptions (innerCauses) with their own frames. A patchTarget's assembly "
+                    + "is an index into the error's assemblies list; a frame's frameIndex and a "
+                    + "patch's patchIndex are their positions in their lists.",
                 Object(P("errorId", String(ErrorIdDescription), required: true)),
-                args => McpToolResult.Json(ErrorsEndpoints.ToDetailJson(FindError(args)))
+                args => McpToolResult.Json(McpResults.ErrorDetail(FindError(args)))
             ),
             new(
                 "decompile_error_frame",
@@ -141,9 +143,11 @@ internal static class McpCaptureTools
                 "get_probe_hit",
                 "Gets one captured probe hit in full: the probed method, raw stack trace, and each "
                     + "stack frame with its resolved mod and assembly, applied Harmony patches, and "
-                    + "patchTarget method reference.",
+                    + "patchTarget method reference. A patchTarget's assembly is an index into the "
+                    + "probe hit's assemblies list; a frame's frameIndex and a patch's patchIndex are "
+                    + "their positions in their lists.",
                 Object(P("probeHitId", String(ProbeHitIdDescription), required: true)),
-                args => McpToolResult.Json(ProbesEndpoints.ToDetailJson(FindProbeHit(args)))
+                args => McpToolResult.Json(McpResults.ProbeHitDetail(FindProbeHit(args)))
             ),
             new(
                 "decompile_probe_hit_frame",
@@ -213,7 +217,7 @@ internal static class McpCaptureTools
                     .. entries
                         .OrderByDescending(e => e.LastSeen)
                         .Take(McpTools.Limit(args, 50, int.MaxValue))
-                        .Select(ErrorsEndpoints.ToListEntryJson),
+                        .Select(McpResults.ErrorListEntry),
                 ],
             }
         );
@@ -231,7 +235,7 @@ internal static class McpCaptureTools
                     .. entries
                         .OrderByDescending(h => h.LastSeen)
                         .Take(McpTools.Limit(args, 50, int.MaxValue))
-                        .Select(ProbesEndpoints.ToListEntryJson),
+                        .Select(McpResults.ProbeHitListEntry),
                 ],
             }
         );

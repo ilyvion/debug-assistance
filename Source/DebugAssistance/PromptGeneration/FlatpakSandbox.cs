@@ -68,7 +68,7 @@ internal static class FlatpakSandbox
     // /proc/self/mountinfo's lines.
     internal static string? HostTmpPathFrom(IEnumerable<string> mountInfo, string? xdgRuntimeDir)
     {
-        if (string.IsNullOrEmpty(xdgRuntimeDir))
+        if (xdgRuntimeDir is null or "")
         {
             return null;
         }

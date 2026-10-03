@@ -16,8 +16,9 @@ internal sealed record McpTool(
 // as opposed to a JSON-RPC protocol error.
 internal sealed record McpToolResult(string Text, bool IsError = false)
 {
+    // Null-valued properties are left out.
     internal static McpToolResult Json<T>(T value) =>
-        new(Web.DebugAssistanceServerExtensions.SerializeJson(value));
+        new(Web.DebugAssistanceServerExtensions.SerializeJsonOmittingNulls(value));
 }
 
 /// <summary>
@@ -175,8 +176,9 @@ internal static class McpSchema
             ["type"] = "object",
             ["description"] =
                 description
-                + " Given as { assemblyFullName, metadataToken }, as returned by search_methods or a"
-                + " stack frame's patchTarget.",
+                + " Given as { assemblyFullName, metadataToken }. A method from search_methods, or a"
+                + " stack frame's patchTarget, names its assembly by an index into its result's"
+                + " assemblies list; pass that entry as assemblyFullName.",
             ["properties"] = new JObject
             {
                 ["assemblyFullName"] = new JObject { ["type"] = "string" },

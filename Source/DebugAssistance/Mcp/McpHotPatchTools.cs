@@ -32,7 +32,8 @@ internal static class McpHotPatchTools
                     + "methods named like Method on types named like Type; a bare name matches either. "
                     + "Searches every assembly in the game by default, or only a loaded patch assembly "
                     + "with assemblyPath. With compatibleWithTarget and patchType, only returns methods "
-                    + "usable as that kind of patch for that target.",
+                    + "usable as that kind of patch for that target. Each method's assembly is an index "
+                    + "into the result's assemblies list; isStatic is only present for static methods.",
                 Object(
                     P("query", String("The name to search for."), required: true),
                     P(
@@ -53,9 +54,10 @@ internal static class McpHotPatchTools
                 "list_loaded_assemblies",
                 "Lists the patch assemblies loaded this session: path, name, current generation (how "
                     + "many times it has been loaded), whether it reloads automatically when rebuilt, "
-                    + "and the result of its latest automatic reload.",
+                    + "and the result of its latest automatic reload (its syncSummary shaped as "
+                    + "load_assembly's).",
                 Object(),
-                _ => McpToolResult.Json(HotPatchEndpoints.LoadedAssemblies())
+                _ => McpToolResult.Json(McpResults.LoadedAssemblies())
             ),
             new(
                 "load_assembly",
@@ -65,7 +67,9 @@ internal static class McpHotPatchTools
                     + "and patches applied by hand "
                     + "with apply_patch are re-applied to the new build's method of the same name and "
                     + "parameters. The result lists what was replaced, added, removed, and couldn't be "
-                    + "carried over, plus logSequenceBeforeLoad for use with get_recent_log.",
+                    + "carried over, plus logSequenceBeforeLoad for use with get_recent_log. Lists with "
+                    + "nothing in them are left out, as are a listed patch's sourceAssemblyPath, "
+                    + "sourceAssemblyName and sourceAssemblyGeneration when they match the load's.",
                 Object(P("path", String(AssemblyPathDescription), required: true)),
                 McpTools.NotingSandboxTmp(LoadAssembly, "path")
             ),
@@ -86,14 +90,13 @@ internal static class McpHotPatchTools
             ),
             new(
                 "list_active_patches",
-                "Lists the patches DebugAssistance has applied: id, patch type, target method, patch "
-                    + "method, and the assembly (and its generation) the patch method came from.",
+                "Lists the patches DebugAssistance has applied, grouped by the assembly their patch "
+                    + "methods came from: id, patch type, target method, patch method, and the "
+                    + "generation of the assembly the patch method came from.",
                 Object(),
                 _ =>
                     McpToolResult.Json(
-                        DebugAssistanceMod
-                            .HotPatchManager.ActivePatches.Select(HotPatchEndpoints.ToDto)
-                            .ToList()
+                        McpResults.ActivePatches(DebugAssistanceMod.HotPatchManager.ActivePatches)
                     )
             ),
             new(
@@ -134,7 +137,8 @@ internal static class McpHotPatchTools
                 "list_convenience_patches",
                 "Lists the ready-made convenience patches (e.g. log a method's arguments or return "
                     + "value, log every call, catch and log its exceptions, skip it), from DebugAssistance "
-                    + "and any mod or patch assembly that offers its own.",
+                    + "and any mod or patch assembly that offers its own, grouped by the assembly their "
+                    + "patch methods live in.",
                 Object(
                     P("target", Method("Only list convenience patches usable on this method.")),
                     P(
@@ -155,7 +159,8 @@ internal static class McpHotPatchTools
                     P(
                         "patchMethod",
                         Method(
-                            "The convenience patch's patchMethod, from list_convenience_patches."
+                            "The convenience patch's method: its group's assemblyFullName and its "
+                                + "metadataToken, from list_convenience_patches."
                         ),
                         required: true
                     )
@@ -228,17 +233,10 @@ internal static class McpHotPatchTools
 
         var offset = Math.Max(0, args.OptionalInt("offset") ?? 0);
         return McpToolResult.Json(
-            new MethodSearchResultDto
-            {
-                TotalCount = methods.Count,
-                Methods =
-                [
-                    .. methods
-                        .Skip(offset)
-                        .Take(McpTools.Limit(args, 20, 100))
-                        .Select(HotPatchEndpoints.ToDto),
-                ],
-            }
+            McpResults.MethodSearch(
+                methods.Count,
+                methods.Skip(offset).Take(McpTools.Limit(args, 20, 100))
+            )
         );
     }
 
@@ -252,11 +250,9 @@ internal static class McpHotPatchTools
             return McpToolResult.Json(
                 new LoadAssemblyResultDto
                 {
-                    AssemblyName =
-                        loaded.Assembly.GetName().Name ?? loaded.Assembly.FullName ?? "?",
                     AssemblyFullName = loaded.Assembly.FullName ?? "?",
                     Generation = loaded.Generation,
-                    SyncSummary = HotPatchEndpoints.ToDto(sync, path),
+                    SyncSummary = McpResults.SyncSummary(sync, path, loaded),
                     LogSequenceBeforeLoad = logSequenceBeforeLoad,
                 }
             );
@@ -275,11 +271,7 @@ internal static class McpHotPatchTools
         return HotPatchEndpoints.SetWatch(path, watching) is { } error
             ? throw new McpToolException(error)
             : McpToolResult.Json(
-                new SetWatchResultDto
-                {
-                    Path = path,
-                    Watching = DebugAssistanceMod.AssemblyWatcher.IsWatching(path),
-                }
+                new WatchStateDto { Watching = DebugAssistanceMod.AssemblyWatcher.IsWatching(path) }
             );
     }
 
@@ -301,7 +293,7 @@ internal static class McpHotPatchTools
                 ),
             ];
         }
-        return McpToolResult.Json(patches.Select(HotPatchEndpoints.ToDto).ToList());
+        return McpToolResult.Json(McpResults.ConveniencePatches(patches));
     }
 
     private static McpToolResult ApplyConveniencePatch(McpArgs args)
@@ -364,7 +356,14 @@ internal static class McpHotPatchTools
             args.OptionalString("sourceId")
         );
         return result.Success
-            ? McpToolResult.Json(result)
+            ? McpToolResult.Json(
+                new McpScaffoldResultDto
+                {
+                    ProjectDirectory = result.ProjectDirectory!,
+                    ExpectedAssemblyPath = result.ExpectedAssemblyPath!,
+                    AgentFiles = result.AgentFiles,
+                }
+            )
             : throw new McpToolException(result.Error ?? "The project could not be generated");
     }
 

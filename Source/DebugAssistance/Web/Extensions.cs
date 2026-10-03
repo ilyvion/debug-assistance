@@ -23,6 +23,12 @@ internal static class DebugAssistanceServerExtensions
         },
     };
 
+    private static readonly JsonSerializerSettings JsonSettingsOmittingNulls = new()
+    {
+        ContractResolver = JsonSettings.ContractResolver,
+        NullValueHandling = NullValueHandling.Ignore,
+    };
+
     internal static void WriteBytes(this HttpListenerResponse resp, byte[] data)
     {
         resp.ContentLength64 = data.LongLength;
@@ -52,6 +58,10 @@ internal static class DebugAssistanceServerExtensions
     // casing) can be unit-tested without a real HttpListenerResponse to write bytes into.
     internal static string SerializeJson<T>(T dto) =>
         JsonConvert.SerializeObject(dto, JsonSettings);
+
+    // The same wire format with null-valued properties left out.
+    internal static string SerializeJsonOmittingNulls<T>(T dto) =>
+        JsonConvert.SerializeObject(dto, JsonSettingsOmittingNulls);
 
     internal static void WriteJson<T>(this HttpListenerResponse resp, T dto)
     {

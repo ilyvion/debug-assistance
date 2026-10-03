@@ -128,7 +128,8 @@ internal static class AgentInstructionsTemplate
         _ = sb.AppendLine(
             "- Methods are passed to the tools as `{ assemblyFullName, metadataToken }`. Find them "
                 + "with `search_methods`, or take them from a stack frame's `patchTarget` in "
-                + "`get_error`/`get_probe_hit`."
+                + "`get_error`/`get_probe_hit`; both name the assembly by an index into their "
+                + "result's `assemblies` list."
         );
         _ = sb.AppendLine(
             "- `add_probe` records every distinct call stack that calls a method, without writing "
