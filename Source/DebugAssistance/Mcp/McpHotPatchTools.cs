@@ -47,7 +47,7 @@ internal static class McpHotPatchTools
                     P("offset", Integer("How many results to skip, for paging (default 0).")),
                     P("limit", Integer("How many to return at most (default 20, at most 100)."))
                 ),
-                SearchMethods
+                McpTools.NotingSandboxTmp(SearchMethods, "assemblyPath")
             ),
             new(
                 "list_loaded_assemblies",
@@ -67,7 +67,7 @@ internal static class McpHotPatchTools
                     + "parameters. The result lists what was replaced, added, removed, and couldn't be "
                     + "carried over, plus logSequenceBeforeLoad for use with get_recent_log.",
                 Object(P("path", String(AssemblyPathDescription), required: true)),
-                LoadAssembly
+                McpTools.NotingSandboxTmp(LoadAssembly, "path")
             ),
             new(
                 "set_assembly_watch",
@@ -82,20 +82,7 @@ internal static class McpHotPatchTools
                         required: true
                     )
                 ),
-                args =>
-                {
-                    var path = args.RequiredString("path");
-                    var watching = args.RequiredBool("watching");
-                    return HotPatchEndpoints.SetWatch(path, watching) is { } error
-                        ? throw new McpToolException(error)
-                        : McpToolResult.Json(
-                            new SetWatchResultDto
-                            {
-                                Path = path,
-                                Watching = DebugAssistanceMod.AssemblyWatcher.IsWatching(path),
-                            }
-                        );
-                }
+                McpTools.NotingSandboxTmp(SetWatch, "path")
             ),
             new(
                 "list_active_patches",
@@ -129,16 +116,19 @@ internal static class McpHotPatchTools
                         required: true
                     )
                 ),
-                args =>
-                    Apply(
-                        new ApplyPatchRequestDto
-                        {
-                            Target = args.RequiredMethod("target"),
-                            PatchMethod = args.RequiredMethod("patchMethod"),
-                            PatchType = args.RequiredString("patchType"),
-                            SourceAssemblyPath = args.RequiredString("assemblyPath"),
-                        }
-                    )
+                McpTools.NotingSandboxTmp(
+                    args =>
+                        Apply(
+                            new ApplyPatchRequestDto
+                            {
+                                Target = args.RequiredMethod("target"),
+                                PatchMethod = args.RequiredMethod("patchMethod"),
+                                PatchType = args.RequiredString("patchType"),
+                                SourceAssemblyPath = args.RequiredString("assemblyPath"),
+                            }
+                        ),
+                    "assemblyPath"
+                )
             ),
             new(
                 "list_convenience_patches",
@@ -209,7 +199,7 @@ internal static class McpHotPatchTools
                         String("The code of the captured error or probe hit the project is for.")
                     )
                 ),
-                ScaffoldProject
+                McpTools.NotingSandboxTmp(ScaffoldProject, "directoryPath")
             ),
         ];
 
@@ -262,8 +252,9 @@ internal static class McpHotPatchTools
             return McpToolResult.Json(
                 new LoadAssemblyResultDto
                 {
-                    AssemblyName = loaded.Assembly.GetName().Name ?? loaded.Assembly.FullName,
-                    AssemblyFullName = loaded.Assembly.FullName,
+                    AssemblyName =
+                        loaded.Assembly.GetName().Name ?? loaded.Assembly.FullName ?? "?",
+                    AssemblyFullName = loaded.Assembly.FullName ?? "?",
                     Generation = loaded.Generation,
                     SyncSummary = HotPatchEndpoints.ToDto(sync, path),
                     LogSequenceBeforeLoad = logSequenceBeforeLoad,
@@ -275,6 +266,21 @@ internal static class McpHotPatchTools
         {
             throw new McpToolException(ex.Message);
         }
+    }
+
+    private static McpToolResult SetWatch(McpArgs args)
+    {
+        var path = args.RequiredString("path");
+        var watching = args.RequiredBool("watching");
+        return HotPatchEndpoints.SetWatch(path, watching) is { } error
+            ? throw new McpToolException(error)
+            : McpToolResult.Json(
+                new SetWatchResultDto
+                {
+                    Path = path,
+                    Watching = DebugAssistanceMod.AssemblyWatcher.IsWatching(path),
+                }
+            );
     }
 
     private static McpToolResult ListConveniencePatches(McpArgs args)

@@ -1,5 +1,6 @@
 using System.Text;
 using DebugAssistance.Decompilation;
+using DebugAssistance.PromptGeneration;
 using DebugAssistance.Web;
 using DebugAssistance.Web.Dtos;
 
@@ -25,7 +26,7 @@ internal static class McpTools
         var sb = new StringBuilder();
         if (result.AssemblyPath is { } assemblyPath)
         {
-            _ = sb.AppendLine($"// Assembly: {assemblyPath}");
+            _ = sb.AppendLine("// Assembly: " + assemblyPath);
         }
 
         var lines = result.Code!.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
@@ -39,6 +40,40 @@ internal static class McpTools
             _ = sb.AppendLine();
         }
         return new McpToolResult(sb.ToString());
+    }
+
+    // Under a Flatpak sandbox, a handler whose result (or error) also gets FlatpakSandbox.TmpNote
+    // when any of the named path arguments is under /tmp.
+    internal static Func<McpArgs, McpToolResult> NotingSandboxTmp(
+        Func<McpArgs, McpToolResult> handler,
+        params string[] pathArguments
+    ) =>
+        args =>
+            FlatpakSandbox.IsCurrent
+            && pathArguments.Any(name =>
+                args.OptionalString(name) is { } path && FlatpakSandbox.IsUnderTmp(path)
+            )
+                ? WithNote(
+                    () => handler(args),
+                    FlatpakSandbox.TmpNote(
+                        FlatpakSandbox.HostTmpPath,
+                        DebugAssistanceMod.Settings.Port
+                    )
+                )
+                : handler(args);
+
+    internal static McpToolResult WithNote(Func<McpToolResult> call, string note)
+    {
+        McpToolResult result;
+        try
+        {
+            result = call();
+        }
+        catch (McpToolException e)
+        {
+            throw new McpToolException($"{e.Message}\n\n{note}", e);
+        }
+        return result with { Text = $"{result.Text}\n\n{note}" };
     }
 
     internal static MethodBase ResolveMethod(MethodRefDto method, string what) =>

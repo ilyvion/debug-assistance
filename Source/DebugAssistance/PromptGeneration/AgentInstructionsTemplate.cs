@@ -15,12 +15,13 @@ internal static class AgentInstructionsTemplate
         string expectedAssemblyPath,
         int port,
         bool hasDebugTask,
-        bool flatpakSandboxed
+        bool flatpakSandboxed,
+        string? flatpakHostTmpPath
     )
     {
         var sb = new StringBuilder();
 
-        _ = sb.AppendLine($"# {projectName}");
+        _ = sb.AppendLine("# " + projectName);
         _ = sb.AppendLine();
         _ = sb.AppendLine(
             "This is a DebugAssistance hot patch project: a Harmony patch assembly for RimWorld that is built "
@@ -40,7 +41,9 @@ internal static class AgentInstructionsTemplate
         _ = sb.AppendLine("## Building");
         _ = sb.AppendLine();
         _ = sb.AppendLine(
-            $"Run `dotnet build` in this directory. The assembly is written to `{expectedAssemblyPath}`."
+            "Run `dotnet build` in this directory. The assembly is written to `"
+                + expectedAssemblyPath
+                + "`."
         );
         _ = sb.AppendLine();
 
@@ -62,6 +65,17 @@ internal static class AgentInstructionsTemplate
                     + "restarts. Paths passed to the MCP tools, such as "
                     + "`load_assembly`'s, must be the game's own paths, without that prefix."
             );
+            if (flatpakHostTmpPath is not null)
+            {
+                _ = sb.AppendLine();
+                _ = sb.AppendLine(
+                    "The game's `/tmp` is also at `"
+                        + flatpakHostTmpPath
+                        + "` outside the sandbox, so the game's `/tmp/Some.dll` is `"
+                        + flatpakHostTmpPath
+                        + "/Some.dll` there."
+                );
+            }
             _ = sb.AppendLine();
         }
 

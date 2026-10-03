@@ -60,7 +60,8 @@ internal static class ScaffoldEndpoints
                 ProjectScaffolder.ExpectedAssemblyPath(projectDirectory, projectName),
                 DebugAssistanceMod.Settings.Port,
                 hasDebugTask: debugTask is not null,
-                FlatpakSandbox.IsCurrent
+                FlatpakSandbox.IsCurrent,
+                FlatpakSandbox.HostTmpPath
             );
             if (debugTask is not null)
             {

@@ -30,7 +30,8 @@ internal sealed class McpToolsTests
             "/tmp/Project/bin/Debug/net481/Project.dll",
             3294,
             hasDebugTask: true,
-            flatpakSandboxed: true
+            flatpakSandboxed: true,
+            flatpakHostTmpPath: "/run/user/1000/.flatpak/com.valvesoftware.Steam/tmp"
         );
         var toolNames = McpTools.All.Select(tool => tool.Name).ToHashSet();
 
@@ -65,4 +66,21 @@ internal sealed class McpToolsTests
         Expect.Throws<Exception>(() =>
             McpTools.Decompiled(DecompiledMethod.Failed("could not decompile"))
         );
+
+    [Test]
+    public static void WithNoteAppendsTheNoteToTheResult() =>
+        Expect.AreEqual(
+            "{}\n\nThe note",
+            McpTools.WithNote(() => new McpToolResult("{}"), "The note").Text
+        );
+
+    [Test]
+    public static void WithNoteAppendsTheNoteToTheError()
+    {
+        var error = Expect.Throws<McpToolException>(() =>
+            McpTools.WithNote(() => throw new McpToolException("Not found"), "The note")
+        );
+
+        Expect.AreEqual("Not found\n\nThe note", error.Message);
+    }
 }

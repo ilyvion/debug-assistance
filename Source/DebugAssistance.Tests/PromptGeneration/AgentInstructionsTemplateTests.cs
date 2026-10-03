@@ -6,13 +6,14 @@ namespace DebugAssistance.Tests.PromptGeneration;
 [TestFixture(TestType.MainMenu)]
 internal sealed class AgentInstructionsTemplateTests
 {
-    private static string Build(bool flatpakSandboxed) =>
+    private static string Build(bool flatpakSandboxed, string? flatpakHostTmpPath = null) =>
         AgentInstructionsTemplate.Build(
             "Project",
             "/tmp/Project/bin/Debug/net481/Project.dll",
             3294,
             hasDebugTask: false,
-            flatpakSandboxed
+            flatpakSandboxed,
+            flatpakHostTmpPath
         );
 
     [Test]
@@ -49,7 +50,8 @@ internal sealed class AgentInstructionsTemplateTests
             "/tmp/Project/bin/Debug/net481/Project.dll",
             3294,
             hasDebugTask: true,
-            flatpakSandboxed: true
+            flatpakSandboxed: true,
+            flatpakHostTmpPath: null
         );
 
         Expect.IsFalse(
@@ -74,4 +76,26 @@ internal sealed class AgentInstructionsTemplateTests
         Expect.IsFalse(instructions.Contains("## File paths", StringComparison.Ordinal));
         Expect.IsFalse(instructions.Contains("/proc/<pid>/root", StringComparison.Ordinal));
     }
+
+    [Test]
+    public static void SandboxedInstructionsNameTheHostTmpPathWhenKnown()
+    {
+        var instructions = Build(
+            flatpakSandboxed: true,
+            "/run/user/1000/.flatpak/com.valvesoftware.Steam/tmp"
+        );
+
+        Expect.IsTrue(
+            instructions.Contains(
+                "`/run/user/1000/.flatpak/com.valvesoftware.Steam/tmp/Some.dll`",
+                StringComparison.Ordinal
+            )
+        );
+    }
+
+    [Test]
+    public static void SandboxedInstructionsLeaveOutTheHostTmpPathWhenUnknown() =>
+        Expect.IsFalse(
+            Build(flatpakSandboxed: true).Contains("is also at", StringComparison.Ordinal)
+        );
 }
