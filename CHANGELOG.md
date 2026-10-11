@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-10-11
+
 ### Added
 
 - A 'Reload automatically when rebuilt' checkbox for the loaded patch assembly in the Hot Patch view. While it's on, rebuilding the assembly reloads it and syncs its patches by itself once the build has finished writing the file, without going back to the browser to click Reload. The result shows up in the Hot Patch view and as an in-game message, including when the reload failed. Assemblies set to reload automatically are marked in the 'Already loaded assemblies' list. The setting lasts until the game is closed.
@@ -60,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An Error Inspector for browsing captured errors, with inline decompilation of stack frames and applied Harmony patches.
 - A Hot Patch view for hot-loading assemblies with patches and applying them live, without restarting the game, as well as a button to scaffold a ready-to-build patch project for a given target method.
 
-[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ilyvion/debug-assistance/compare/v0.2.0..v0.3.0
 [0.2.0]: https://github.com/ilyvion/debug-assistance/compare/v0.1.0..v0.2.0
 [0.1.0]: https://github.com/ilyvion/debug-assistance/releases/tag/v0.1.0
