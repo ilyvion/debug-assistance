@@ -11,6 +11,7 @@
     <ItemGroup>
         <Publicize Include="Assembly-CSharp:Verse.GenFilePaths.FolderUnderSaveData" />
         <Publicize Include="Assembly-CSharp:Verse.DebugWindowsOpener.DrawButtons" />
+        <Publicize Include="Assembly-CSharp:Verse.Prefs.data" />
         <!--
             Whole-assembly rather than per-member: decompiling a Harmony-patched method's actual
             merged replacement (PatchedMethodBuilder/PatchedMethodAssemblyWriter) needs Harmony's

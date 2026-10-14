@@ -18,6 +18,10 @@ Load a Harmony patch assembly you've built yourself and apply it live, without r
 
 A [b]Generate patch project[/b] button in the Hot Patch view creates a ready-to-build starter project (csproj, global usings, .gitignore, and a stub with one example method per patch type) in a location you pick, so you don't have to hand-assemble a project before writing a patch; when a target method is already picked, the stub's Prefix and Postfix already match that method's real parameters and return type instead of being generic placeholders.
 
+[h1]AI agents (MCP)[/h1]
+
+An optional MCP server lets AI agents such as Claude Code work with the running game. Turn on 'Enable MCP server for AI agents' in mod settings (off by default) and add [i]http://localhost:3294/mcp[/i] (with your configured port) to the agent as an HTTP MCP server. A connected agent can do most of what the web UI does: inspect captured errors and probe hits, decompile methods, add probes, generate and load patch projects, and apply and remove patches. It can also read the game's recent log, and temporarily turn on the game's 'Run in background' option so its probes and patches keep running while you're in another window. As with the Hot Patch view, there is no sandboxing.
+
 [h1]Requirements[/h1]
 [list]
 [*] [url=https://steamcommunity.com/workshop/filedetails/?id=2009463077]Harmony[/url]

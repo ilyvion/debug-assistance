@@ -67,6 +67,16 @@ The file/folder browser used throughout offers one-click shortcuts to your
 Mods folder and Steam Workshop folder, a clickable root entry in the
 breadcrumb trail, and a path field that doubles as a jump-to box.
 
+An optional MCP server lets AI agents such as Claude Code work with the
+running game. Turn on "Enable MCP server for AI agents" in mod settings (off
+by default) and add `http://localhost:3294/mcp` (with your configured port) to
+the agent as an HTTP MCP server. A connected agent can do most of what the
+web UI does: inspect captured errors and probe hits, decompile methods, add
+probes, generate and load patch projects, and apply and remove patches. It can
+also read the game's recent log, and temporarily turn on the game's "Run in
+background" option so its probes and patches keep running while you're in
+another window. As with the Hot Patch view, there is no sandboxing.
+
 ## Requirements
 
 - [Harmony](https://steamcommunity.com/workshop/filedetails/?id=2009463077)

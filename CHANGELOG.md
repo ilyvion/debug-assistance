@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Support for RimWorld 1.7.
+- AI agents connected through the MCP server can now check and change the game's 'Run in background' option. While it's off, the game stops running whenever its window isn't focused, so probes and patches don't fire while you're in another window talking to the agent. The agent is told to turn it on only while it needs it and to put it back afterwards. The change isn't saved to your settings, so your own setting is back the next time you start the game. On RimWorld 1.6, turning it on while the game is in the background only takes effect after you click on the game window once.
+- Generated patch projects' CLAUDE.md now tells the agent to check 'Run in background' before asking you to trigger the code it wants to observe.
 
 ### Fixed
 

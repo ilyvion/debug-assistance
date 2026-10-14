@@ -11,7 +11,6 @@ using DevTools.Testing;
 using System.Net.Http;
 #endif
 
-
 namespace DebugAssistance.Tests.Web;
 
 // StringContent only wraps an in-memory buffer, so leaving it undisposed leaks nothing.

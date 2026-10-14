@@ -93,6 +93,13 @@ internal sealed record WatchStateDto
     public required bool Watching { get; init; }
 }
 
+// Pending is null rather than false once the setting is in effect.
+internal sealed record RunInBackgroundDto
+{
+    public required bool Enabled { get; init; }
+    public bool? Pending { get; init; }
+}
+
 // Active patches grouped by the assembly their patch methods came from.
 internal sealed record McpPatchSourceDto
 {

@@ -109,8 +109,11 @@ internal static class AgentInstructionsTemplate
             "4. Ask the user to make the game run the code you want to observe, and wait for them "
                 + "to say they have. Expect the game to be paused while you work: most game code only "
                 + "runs while a game is loaded and unpaused, so tell the user what to do, e.g. load a "
-                + "save, unpause for a while, or do whatever triggers the problem. Do not continue the"
-                + "task until the user tells you the results are ready to be inspected."
+                + "save, unpause for a while, or do whatever triggers the problem. If the game's 'Run "
+                + "in background' option is off, the game stops updating while its window is "
+                + "unfocused; check it with `run_in_background` first, turn it on if needed, and set "
+                + "it back to its previous value once you are done. Do not continue the task until "
+                + "the user tells you the results are ready to be inspected."
         );
         _ = sb.AppendLine(
             "5. Inspect the results: `get_recent_log` with `afterSequence` set to the noted "

@@ -10,7 +10,12 @@ namespace DebugAssistance.Mcp;
 internal static class McpTools
 {
     internal static IReadOnlyList<McpTool> All { get; } =
-    [.. McpCaptureTools.Tools(), .. McpHotPatchTools.Tools(), .. McpLogTools.Tools()];
+    [
+        .. McpCaptureTools.Tools(),
+        .. McpHotPatchTools.Tools(),
+        .. McpLogTools.Tools(),
+        .. McpGameSettingTools.Tools(),
+    ];
 
     internal const string HighlightMarker = "  // <<< executing here";
 

@@ -34,7 +34,9 @@ internal sealed class McpServer(IReadOnlyList<McpTool> tools, string serverVersi
         + "in a project made with scaffold_patch_project (or an existing one), build it with "
         + "`dotnet build`, load it with load_assembly and turn on set_assembly_watch so later builds "
         + "reload by themselves, then read what the patches logged with get_recent_log. Patches "
-        + "change the live game immediately and are not sandboxed.";
+        + "change the live game immediately and are not sandboxed. If the game's 'Run in "
+        + "background' option is off, the game stops updating while its window is unfocused, so "
+        + "probes and patches don't run; see run_in_background.";
 
     private readonly Dictionary<string, McpTool> _toolsByName = tools.ToDictionary(t => t.Name);
 
