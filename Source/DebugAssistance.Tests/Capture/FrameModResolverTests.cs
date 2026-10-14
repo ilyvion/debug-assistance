@@ -169,6 +169,27 @@ internal sealed class FrameModResolverTests
         Expect.AreEqual("RimWorld", name);
     }
 
+#if v1_7_OR_GREATER
+    [Test]
+    public static void ClassifyFrameworkAssemblyResolvesTheUnityStubsToWaylith()
+    {
+        var name = FrameModResolver.ClassifyFrameworkAssembly(typeof(Rect).Assembly);
+
+        Expect.AreEqual("Waylith", name);
+    }
+
+    [Test]
+    public static void ClassifyFrameworkAssemblyResolvesTheWaylithEngineToWaylith()
+    {
+        var waylith = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .First(assembly => assembly.GetName().Name == "Waylith");
+
+        var name = FrameModResolver.ClassifyFrameworkAssembly(waylith);
+
+        Expect.AreEqual("Waylith", name);
+    }
+#else
     [Test]
     public static void ClassifyFrameworkAssemblyResolvesAnyUnityEngineModuleToUnity()
     {
@@ -176,6 +197,7 @@ internal sealed class FrameModResolverTests
 
         Expect.AreEqual("Unity", name);
     }
+#endif
 
     [Test]
     public static void ClassifyFrameworkAssemblyResolvesTheBclToDotNetRuntime()

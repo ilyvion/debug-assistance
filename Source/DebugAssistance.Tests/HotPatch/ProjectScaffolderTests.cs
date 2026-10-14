@@ -531,7 +531,7 @@ internal sealed class ProjectScaffolderTests
         var target = typeof(SignatureFixtureMethods).GetMethod(
             nameof(SignatureFixtureMethods.InstanceNonVoid)
         );
-        var declaringTypeName = typeof(SignatureFixtureMethods).FullName.Replace('+', '.');
+        var declaringTypeName = typeof(SignatureFixtureMethods).FullName!.Replace('+', '.');
 
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
@@ -568,7 +568,7 @@ internal sealed class ProjectScaffolderTests
         var target = typeof(SignatureFixtureMethods).GetMethod(
             nameof(SignatureFixtureMethods.StaticVoidNoParams)
         );
-        var declaringTypeName = typeof(SignatureFixtureMethods).FullName.Replace('+', '.');
+        var declaringTypeName = typeof(SignatureFixtureMethods).FullName!.Replace('+', '.');
 
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 
@@ -586,7 +586,7 @@ internal sealed class ProjectScaffolderTests
     {
         var dir = UniqueFixtureDirectory();
         var target = typeof(SignatureFixtureMethods).GetConstructor(Type.EmptyTypes);
-        var declaringTypeName = typeof(SignatureFixtureMethods).FullName.Replace('+', '.');
+        var declaringTypeName = typeof(SignatureFixtureMethods).FullName!.Replace('+', '.');
 
         _ = ProjectScaffolder.Scaffold(dir, "MyPatch", target, null);
 

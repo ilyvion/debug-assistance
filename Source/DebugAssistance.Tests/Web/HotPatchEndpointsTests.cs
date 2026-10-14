@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection.Emit;
 using System.Text;
@@ -8,6 +7,10 @@ using System.Text.RegularExpressions;
 using DebugAssistance.HotPatch;
 using DebugAssistance.Web;
 using DevTools.Testing;
+#if !v1_7_OR_GREATER
+using System.Net.Http;
+#endif
+
 
 namespace DebugAssistance.Tests.Web;
 
@@ -85,12 +88,8 @@ internal sealed class HotPatchEndpointsTests
         _ = Directory.CreateDirectory(dir);
         var fileName = name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
 
         var type = moduleBuilder.DefineType(
             "Fixture.Target",
@@ -105,7 +104,7 @@ internal sealed class HotPatchEndpointsTests
         method.GetILGenerator().Emit(OpCodes.Ret);
         _ = type.CreateType();
 
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return new Fixture(Path.Combine(dir, fileName), name);
     }
@@ -126,12 +125,8 @@ internal sealed class HotPatchEndpointsTests
         _ = Directory.CreateDirectory(dir);
         var fileName = name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
 
         var mixedType = moduleBuilder.DefineType(
             "Fixture.MixedType",
@@ -158,7 +153,7 @@ internal sealed class HotPatchEndpointsTests
         );
         _ = emptyType.CreateType();
 
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
         return new Fixture(Path.Combine(dir, fileName), name);
     }
 
@@ -222,7 +217,7 @@ internal sealed class HotPatchEndpointsTests
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
 
-        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(assembly.FullName);
+        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(assembly.FullName!);
 
         Expect.IsTrue(resolved == assembly);
     }
@@ -240,7 +235,7 @@ internal sealed class HotPatchEndpointsTests
         var second = LoadFixture(BuildFixtureAssembly(sharedName));
         Expect.AreEqual(second.FullName, first.FullName);
 
-        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(first.FullName);
+        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(first.FullName!);
 
         Expect.IsTrue(resolved == second);
     }
@@ -282,8 +277,8 @@ internal sealed class HotPatchEndpointsTests
     public static void ToDtoShapesABrowsedMethodsFieldsForTheWireFormat()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var type = assembly.GetType("Fixture.Target");
-        var method = type.GetMethod("DoTheThing");
+        var type = assembly.GetType("Fixture.Target")!;
+        var method = type.GetMethod("DoTheThing")!;
         var browsed = new BrowsedMethod(assembly, type, method);
 
         var dto = HotPatchEndpoints.ToDto(browsed);
@@ -304,8 +299,8 @@ internal sealed class HotPatchEndpointsTests
     public static void ToDtoUsesTheDeclaringTypeNameAsMethodNameForAConstructor()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var type = assembly.GetType("Fixture.Target");
-        var ctor = type.GetConstructor(Type.EmptyTypes);
+        var type = assembly.GetType("Fixture.Target")!;
+        var ctor = type.GetConstructor(Type.EmptyTypes)!;
         var browsed = new BrowsedMethod(assembly, type, ctor);
 
         var dto = HotPatchEndpoints.ToDto(browsed);
@@ -382,7 +377,7 @@ internal sealed class HotPatchEndpointsTests
     public static void ResolveCompatibilityFilterReturnsNullWhenAnyQueryValueIsMissingOrMalformed()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var target = assembly.GetType("Fixture.Target").GetMethod("DoTheThing");
+        var target = assembly.GetType("Fixture.Target")!.GetMethod("DoTheThing")!;
 
         Expect.IsTrue(
             HotPatchEndpoints.ResolveCompatibilityFilter(
@@ -439,7 +434,7 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsReturnsTheTotalMethodCountWhenNoCompatibilityFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType");
+        var type = assembly.GetType("Fixture.MixedType")!;
 
         // CompatibleMethod, IncompatibleMethod, and the implicit default constructor
         // TypeBuilder.CreateType() adds since MixedType never declares one of its own.
@@ -450,8 +445,8 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsCountsOnlyCompatibleMethodsWhenAFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType");
-        var target = type.GetMethod("CompatibleMethod");
+        var type = assembly.GetType("Fixture.MixedType")!;
+        var target = type.GetMethod("CompatibleMethod")!;
 
         var count = HotPatchEndpoints.CountMethods(
             assembly,
@@ -470,8 +465,8 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsExcludesConstructorsWhenAFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType");
-        var target = type.GetMethod("CompatibleMethod");
+        var type = assembly.GetType("Fixture.MixedType")!;
+        var target = type.GetMethod("CompatibleMethod")!;
 
         var methods = MethodBrowser.BrowseMethods(assembly, type);
         Expect.IsTrue(methods.Select(m => m.Method.Name).Contains(".ctor"));
@@ -489,8 +484,8 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsFalseForATypeWithNoCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var incompatibleType = assembly.GetType("Fixture.AllIncompatibleType");
-        var target = assembly.GetType("Fixture.MixedType").GetMethod("CompatibleMethod");
+        var incompatibleType = assembly.GetType("Fixture.AllIncompatibleType")!;
+        var target = assembly.GetType("Fixture.MixedType")!.GetMethod("CompatibleMethod")!;
 
         Expect.IsFalse(
             HotPatchEndpoints.HasCompatibleMethod(
@@ -505,8 +500,8 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsTrueForATypeWithAtLeastOneCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var mixedType = assembly.GetType("Fixture.MixedType");
-        var target = mixedType.GetMethod("CompatibleMethod");
+        var mixedType = assembly.GetType("Fixture.MixedType")!;
+        var target = mixedType.GetMethod("CompatibleMethod")!;
 
         Expect.IsTrue(
             HotPatchEndpoints.HasCompatibleMethod(
@@ -531,7 +526,7 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsFalseForATypeWithNoMethodsAtAllEvenWithoutAFilter()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var emptyType = assembly.GetType("Fixture.EmptyType");
+        var emptyType = assembly.GetType("Fixture.EmptyType")!;
 
         Expect.IsFalse(HotPatchEndpoints.HasCompatibleMethod(assembly, emptyType, null));
     }
@@ -540,7 +535,7 @@ internal sealed class HotPatchEndpointsTests
     public static void CountCompatibleTypesCountsOnlyTypesWithAtLeastOneCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var target = assembly.GetType("Fixture.MixedType").GetMethod("CompatibleMethod");
+        var target = assembly.GetType("Fixture.MixedType")!.GetMethod("CompatibleMethod")!;
 
         var count = HotPatchEndpoints.CountCompatibleTypes(
             assembly,
@@ -760,12 +755,8 @@ internal sealed class HotPatchEndpointsTests
         var dir = Path.GetDirectoryName(path);
         var fileName = name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir!, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var type = moduleBuilder.DefineType(
             "Fixture.SyncPatches",
             TypeAttributes.Public
@@ -775,7 +766,7 @@ internal sealed class HotPatchEndpointsTests
         );
         type.SetCustomAttribute(
             new CustomAttributeBuilder(
-                typeof(HarmonyPatch).GetConstructor([typeof(Type), typeof(string)]),
+                typeof(HarmonyPatch).GetConstructor([typeof(Type), typeof(string)])!,
                 [typeof(HotPatchEndpointsTests), nameof(SyncLoadEndpointTarget)]
             )
         );
@@ -786,13 +777,13 @@ internal sealed class HotPatchEndpointsTests
             Type.EmptyTypes
         );
         method.SetCustomAttribute(
-            new CustomAttributeBuilder(typeof(HarmonyPostfix).GetConstructor(Type.EmptyTypes), [])
+            new CustomAttributeBuilder(typeof(HarmonyPostfix).GetConstructor(Type.EmptyTypes)!, [])
         );
         method.GetILGenerator().Emit(OpCodes.Ret);
         _ = type.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
-        File.Copy(Path.Combine(dir, fileName), path, overwrite: true);
+        File.Copy(Path.Combine(dir!, fileName), path, overwrite: true);
     }
 
     // The default (sync) load applies the build's attribute-declared patch on the first load, then
@@ -1062,9 +1053,10 @@ internal sealed class HotPatchEndpointsTests
                 .GetAwaiter()
                 .GetResult();
 
-            var firstPageMatchCount = Regex
-                .Matches(firstPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
-                .Count;
+            var firstPageMatchCount = Regex.Count(
+                firstPageJson,
+                "\"methodName\":\"DAPaginationFixtureMethod"
+            );
             if (firstPageMatchCount != HotPatchEndpoints.SearchPageSize)
             {
                 throw new InvalidOperationException(
@@ -1091,9 +1083,10 @@ internal sealed class HotPatchEndpointsTests
                 .GetAwaiter()
                 .GetResult();
 
-            var secondPageMatchCount = Regex
-                .Matches(secondPageJson, "\"methodName\":\"DAPaginationFixtureMethod")
-                .Count;
+            var secondPageMatchCount = Regex.Count(
+                secondPageJson,
+                "\"methodName\":\"DAPaginationFixtureMethod"
+            );
             if (secondPageMatchCount != 2)
             {
                 throw new InvalidOperationException(

@@ -8,9 +8,9 @@ namespace DebugAssistance.HotPatch;
 // show which reload of a given assembly a patch came from (e.g. "MyPatches#2").
 internal readonly record struct LoadedAssembly(Assembly Assembly, int Generation);
 
-// Loads a player-built assembly from disk for on-the-fly patching. Assembly.Load(byte[]) is used
-// instead of LoadFrom so the file on disk stays unlocked for the player to rebuild without
-// restarting RimWorld.
+// Loads a player-built assembly from disk for on-the-fly patching. It is loaded from an in-memory
+// copy of its bytes instead of LoadFrom so the file on disk stays unlocked for the player to
+// rebuild without restarting RimWorld.
 internal sealed class LiveAssemblyLoader
 {
     private readonly Dictionary<string, LoadedAssembly> _loadedByPath = [];
@@ -70,7 +70,7 @@ internal sealed class LiveAssemblyLoader
     internal LoadedAssembly Load(string path)
     {
         var stamp = FileStamp.Read(path);
-        var assembly = Assembly.Load(MakeIdentityUnique(File.ReadAllBytes(path)));
+        var assembly = LoadBytes(MakeIdentityUnique(File.ReadAllBytes(path)));
         var generation = _generationByPath[path] = _generationByPath.GetValueOrDefault(path) + 1;
         var loaded = new LoadedAssembly(assembly, generation);
         _loadedByPath[path] = loaded;
@@ -88,6 +88,22 @@ internal sealed class LiveAssemblyLoader
         }
         return loaded;
     }
+
+#if v1_7
+    // RimWorld 1.7's runtime registers the first Assembly.Load(byte[]) of each simple name and
+    // resolves every later by-name lookup of that name to it, ahead of any Resolving handler, so
+    // Harmony would bind a later generation's patch method against the first generation and
+    // refuse to apply it. A load context of our own is never registered there.
+    private static Assembly LoadBytes(byte[] assemblyBytes)
+    {
+        using var stream = new MemoryStream(assemblyBytes);
+        return new System.Runtime.Loader.AssemblyLoadContext(
+            "DebugAssistance.LiveAssemblyLoader"
+        ).LoadFromStream(stream);
+    }
+#else
+    private static Assembly LoadBytes(byte[] assemblyBytes) => Assembly.Load(assemblyBytes);
+#endif
 
     // Rewrites the assembly's version revision, in place, to a process-wide-unique value — see the
     // _identitySequence remarks above — and gives its module a fresh MVID. Harmony looks a patch

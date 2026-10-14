@@ -32,7 +32,7 @@ internal sealed class ProbeDefinition(
     // the CapturedProbeHit already recorded for it, so a repeat call from the same call site only
     // ever costs a dictionary lookup plus ProbeHitStore.RecordOccurrence, never a re-symbolication.
     private readonly ConcurrentDictionary<long, string> _seenFastPathKeys = new();
-    private readonly object _deactivateLock = new();
+    private readonly Lock _deactivateLock = new();
     private long _totalInvocationCount;
     private volatile bool _isActive = true;
     private volatile ProbeCapReason _capReason = ProbeCapReason.None;

@@ -42,22 +42,31 @@ public static class DebugActions
         }
 
         var stringBuilder = new StringBuilder();
-        _ = stringBuilder.AppendLine($"{entries.Count} captured error(s):");
+        _ = stringBuilder.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"{entries.Count} captured error(s):"
+        );
         foreach (var entry in entries)
         {
             _ = stringBuilder
-                .AppendLine($"- {entry.ErrorTypeName}: {entry.Message}")
-                .AppendLine($"    Dedupe key: {entry.DedupeKey}")
                 .AppendLine(
+                    CultureInfo.InvariantCulture,
+                    $"- {entry.ErrorTypeName}: {entry.Message}"
+                )
+                .AppendLine(CultureInfo.InvariantCulture, $"    Dedupe key: {entry.DedupeKey}")
+                .AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"    Harmony ref hash: {(entry.HarmonyRefHash is { } hash ? hash.ToString("X", CultureInfo.InvariantCulture) : "(none)")}"
                 )
                 .AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"    Occurrences: {entry.OccurrenceCount} (first {entry.FirstSeen:O}, last {entry.LastSeen:O})"
                 )
-                .AppendLine($"    Frames: {entry.Frames.Count}");
+                .AppendLine(CultureInfo.InvariantCulture, $"    Frames: {entry.Frames.Count}");
             foreach (var frame in entry.Frames)
             {
                 _ = stringBuilder.AppendLine(
+                    CultureInfo.InvariantCulture,
                     $"      {frame.RawText}"
                         + $" -> mod: {frame.ResolvedModName ?? "(unresolved)"}"
                         + $", assembly: {frame.ResolvedAssemblyShortName ?? "(unknown)"}"

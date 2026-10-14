@@ -54,15 +54,15 @@ internal static class CSharpTypeFormatter
 
         try
         {
-            if (type.IsByRef)
+            if (type.IsByRef && type.GetElementType() is { } referencedType)
             {
-                return FormatType(type.GetElementType(), seen, depth + 1);
+                return FormatType(referencedType, seen, depth + 1);
             }
 
-            if (type.IsArray)
+            if (type.IsArray && type.GetElementType() is { } elementType)
             {
                 var rank = type.GetArrayRank();
-                return $"{FormatType(type.GetElementType(), seen, depth + 1)}[{new string(',', rank - 1)}]";
+                return $"{FormatType(elementType, seen, depth + 1)}[{new string(',', rank - 1)}]";
             }
 
             if (Nullable.GetUnderlyingType(type) is { } underlyingType)

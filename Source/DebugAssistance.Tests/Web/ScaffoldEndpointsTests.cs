@@ -59,7 +59,9 @@ internal sealed class ScaffoldEndpointsTests
         var instructions = File.ReadAllText(
             Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.FileName)
         );
-        Expect.IsTrue(instructions.Contains(result.ExpectedAssemblyPath, StringComparison.Ordinal));
+        Expect.IsTrue(
+            instructions.Contains(result.ExpectedAssemblyPath!, StringComparison.Ordinal)
+        );
         Expect.IsFalse(
             instructions.Contains(
                 AgentInstructionsTemplate.DebugTaskFileName,

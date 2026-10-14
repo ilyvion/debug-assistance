@@ -32,7 +32,7 @@ internal sealed class LogCaptureHookTests
 
         var rawText = stackTrace.ToString();
         var capture = new RawCapture(
-            exception.GetType().FullName,
+            exception.GetType().FullName!,
             exception.Message,
             stackTrace.GetFrames() ?? [],
             rawText,
@@ -106,7 +106,7 @@ internal sealed class LogCaptureHookTests
 
         var rawText = outerTrace.ToString();
         var capture = new RawCapture(
-            outer.GetType().FullName,
+            outer.GetType().FullName!,
             outer.Message,
             outerTrace.GetFrames() ?? [],
             rawText,
@@ -241,6 +241,29 @@ internal sealed class LogCaptureHookTests
 
         Expect.AreEqual("", result.ErrorTypeName);
         Expect.AreEqual("XML patch failed to apply (plain capture)", result.Message);
+        Expect.AreEqual(rawText, result.RawStackTrace);
+        Expect.AreEqual(frames.Length, result.Frames.Count);
+    }
+
+    [Test]
+    public static void CapturesAPlainLogErrorUsingAnExplicitlyPassedLiveFrameCapture()
+    {
+        var (frames, rawText) = MakePendingFrameCapture();
+        var store = new CaptureStore();
+        var ringBuffer = new RawCaptureRingBuffer();
+
+        LogCaptureHook.CaptureFromLogMessage(
+            store,
+            ringBuffer,
+            "XML patch failed to apply (explicit capture)",
+            (frames, rawText)
+        );
+
+        var snapshot = store.Snapshot();
+        Expect.AreEqual(1, snapshot.Count);
+        var result = snapshot[0];
+
+        Expect.AreEqual("XML patch failed to apply (explicit capture)", result.Message);
         Expect.AreEqual(rawText, result.RawStackTrace);
         Expect.AreEqual(frames.Length, result.Frames.Count);
     }

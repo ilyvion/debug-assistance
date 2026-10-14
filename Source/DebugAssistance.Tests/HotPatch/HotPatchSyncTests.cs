@@ -54,12 +54,8 @@ internal sealed class HotPatchSyncTests
         _ = Directory.CreateDirectory(dir);
         var fileName = name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var type = moduleBuilder.DefineType(typeName, TypeAttributes.Public | TypeAttributes.Class);
         var method = type.DefineMethod(
             methodName,
@@ -74,7 +70,7 @@ internal sealed class HotPatchSyncTests
         }
         il.Emit(OpCodes.Ret);
         _ = type.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return new LiveAssemblyLoader().Load(Path.Combine(dir, fileName)).Assembly;
     }
@@ -379,9 +375,9 @@ internal sealed class HotPatchSyncTests
             return OnTheFlyPatch.Create(target, method, method, OnTheFlyPatchType.Postfix, path, 1);
         }
 
-        var fromOlder = PatchFrom(olderBuild.GetType("Fixture.Older").GetMethod("Postfix"));
+        var fromOlder = PatchFrom(olderBuild.GetType("Fixture.Older")!.GetMethod("Postfix")!);
         var fromOtherPath = PatchFrom(
-            otherPathBuild.GetType("Fixture.OtherPath").GetMethod("Postfix")
+            otherPathBuild.GetType("Fixture.OtherPath")!.GetMethod("Postfix")!
         );
         var fromCurrent = PatchFrom(Method(nameof(AddTenPostfix)));
 

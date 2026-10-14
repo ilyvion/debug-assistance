@@ -2,7 +2,7 @@ namespace DebugAssistance.Capture;
 
 internal sealed class CaptureStore(Func<int>? maxCapturedEntries = null)
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly List<CapturedError> _entries = [];
     private readonly Dictionary<string, CapturedError> _byKey = [];
     private readonly Func<int> _maxCapturedEntries =

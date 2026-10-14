@@ -14,6 +14,7 @@ jobs:
             mod_name: "DebugAssistance"
             rw_versions: |-
                 1.6
+                1.7
             extra_files: |-
                 Site
             license_files: |-
@@ -33,3 +34,4 @@ jobs:
             mod_name: "DebugAssistance"
             rw_versions: |-
                 1.6
+                1.7

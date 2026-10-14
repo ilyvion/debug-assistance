@@ -32,7 +32,7 @@ internal static class FrameDecompiler
     );
 
     private static readonly Dictionary<CacheKey, CachedMethod> Cache = [];
-    private static readonly object CacheLock = new();
+    private static readonly Lock CacheLock = new();
 
     // Incremented only when a cache miss actually runs the decompiler — lets tests assert a
     // second request for the same frame is served from cache rather than redecompiling.

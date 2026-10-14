@@ -7,7 +7,7 @@ namespace DebugAssistance.HotPatch;
 // MethodSearchCache uses rather than recomputing per request.
 internal sealed class ConveniencePatchRegistry
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private List<ConveniencePatch> _patches = [];
 
     internal IReadOnlyList<ConveniencePatch> All

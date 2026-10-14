@@ -29,7 +29,7 @@ internal sealed class ProbeManager
         nameof(SharedPrefix)
     );
 
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly Harmony _harmony;
     private readonly ProbeHitStore _hitStore;
     private readonly Func<long> _maxInvocations;
@@ -207,15 +207,13 @@ internal sealed class ProbeManager
         // fast-path key above already skips, kept in sync so both agree on where the real call
         // chain starts.
         var stackTrace = new StackTrace(3, fNeedFileInfo: true);
-        var frames = LiveStackFrameBuilder.BuildFrames(
-            stackTrace.GetFrames() ?? [],
-            stackTrace.ToString()
-        );
+        var rawText = StackTraceText.Render(stackTrace);
+        var frames = LiveStackFrameBuilder.BuildFrames(stackTrace.GetFrames() ?? [], rawText);
         return new CapturedProbeHit(
             probe.TargetMethod.DeclaringType?.FullName ?? "?",
             probe.TargetMethod.Name,
             probe.TargetDisplayName,
-            stackTrace.ToString(),
+            rawText,
             frames,
             DateTime.UtcNow
         );
@@ -231,8 +229,20 @@ internal sealed class ProbeManager
             var hash = 17L;
             foreach (var frame in frames)
             {
+#if v1_7_OR_GREATER
+                // DynamicMethod.MethodHandle throws on CoreCLR, so a dynamic method (e.g. the
+                // compiled lambda the engine invokes Unity messages through) is identified by its
+                // object identity instead.
+                var method = frame.GetMethod();
+                var identity =
+                    method is System.Reflection.Emit.DynamicMethod
+                        ? RuntimeHelpers.GetHashCode(method)
+                        : method?.MethodHandle.Value.ToInt64() ?? 0L;
+                hash = (hash * 31) + identity;
+#else
                 var handle = frame.GetMethod()?.MethodHandle.Value ?? IntPtr.Zero;
                 hash = (hash * 31) + handle.ToInt64();
+#endif
             }
             return hash;
         }

@@ -5,7 +5,7 @@ namespace DebugAssistance.Decompilation;
 // Rebuilds the exact merged prefix/original/transpiler(s)/postfix/finalizer replacement method
 // Harmony composes for a patched method, using the same internal machinery
 // PatchFunctions.UpdateWrapper itself uses (HarmonySharedState.GetPatchInfo,
-// PatchFunctions.GetSortedPatchMethods, MethodCreator.CreateReplacement) — but stops short of
+// PatchFunctions.GetSortedPatchCalls/GetSortedPatchMethods, MethodCreator.CreateReplacement) — but stops short of
 // UpdateWrapper's own PatchTools.DetourMethod call, so building this for decompilation never
 // touches the JIT hook Harmony (or another mod) has already installed for the method.
 internal static class PatchedMethodBuilder
@@ -26,6 +26,26 @@ internal static class PatchedMethodBuilder
             return null;
         }
 
+#if v1_7
+        var prefixes = PatchFunctions.GetSortedPatchCalls(
+            original,
+            patchInfo.prefixes,
+            debug: false
+        );
+        // The composition being rebuilt is the one already installed, so its postfixes are also
+        // the "previous" ones UpdateWrapper compares against for passthrough validation.
+        var postfixes = PatchFunctions.GetSortedPatchCalls(
+            original,
+            patchInfo.postfixes,
+            debug: false,
+            previousPostfixes: patchInfo.postfixes
+        );
+        var finalizers = PatchFunctions.GetSortedPatchCalls(
+            original,
+            patchInfo.finalizers,
+            debug: false
+        );
+#else
         var prefixes = PatchFunctions.GetSortedPatchMethods(
             original,
             patchInfo.prefixes,
@@ -36,18 +56,22 @@ internal static class PatchedMethodBuilder
             patchInfo.postfixes,
             debug: false
         );
-        var transpilers = PatchFunctions.GetSortedPatchMethods(
-            original,
-            patchInfo.transpilers,
-            debug: false
-        );
         var finalizers = PatchFunctions.GetSortedPatchMethods(
             original,
             patchInfo.finalizers,
             debug: false
         );
+#endif
+        var transpilers = PatchFunctions.GetSortedPatchMethods(
+            original,
+            patchInfo.transpilers,
+            debug: false
+        );
         var innerPrefixes = PatchFunctions.GetInfixes(patchInfo.innerprefixes);
         var innerPostfixes = PatchFunctions.GetInfixes(patchInfo.innerpostfixes);
+#if v1_7
+        var innerFinalizers = PatchFunctions.GetInfixes(patchInfo.innerfinalizers);
+#endif
 
         var config = new MethodCreatorConfig(
             original,
@@ -58,6 +82,9 @@ internal static class PatchedMethodBuilder
             finalizers,
             innerPrefixes,
             innerPostfixes,
+#if v1_7
+            innerFinalizers,
+#endif
             debug: false
         );
         var creator = new MethodCreator(config);

@@ -10,6 +10,9 @@ internal sealed class DebugAssistanceServerTests
 {
     private static int FindFreeTcpPort()
     {
+#if v1_7_OR_GREATER
+        using
+#endif
         var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
         var port = ((IPEndPoint)probe.LocalEndpoint).Port;

@@ -100,7 +100,7 @@ internal sealed class ErrorsEndpointsJsonTests
     {
         var patchMethod = typeof(ErrorsEndpointsJsonTests).GetMethod(
             nameof(ToFrameJsonNestsPatchesWithTheirOwnIndices)
-        );
+        )!;
         var patch = new CapturedPatchFrame("SomeMod", "prefix", patchMethod);
         var frame = new CapturedStackFrame(
             "raw",
@@ -223,7 +223,7 @@ internal sealed class ErrorsEndpointsJsonTests
     {
         var patchMethod = typeof(ErrorsEndpointsJsonTests).GetMethod(
             nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex)
-        );
+        )!;
         var patch = new CapturedPatchFrame("SomeMod", "postfix", patchMethod);
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 2);
@@ -248,7 +248,7 @@ internal sealed class ErrorsEndpointsJsonTests
     public static void ToPatchJsonDisplayNameRendersAGenericDeclaringTypeAsValidCSharp()
     {
         var declaringType = typeof(GenericDisplayNameFixture<string>);
-        var patchMethod = declaringType.GetMethod(nameof(GenericDisplayNameFixture<>.DoTheThing));
+        var patchMethod = declaringType.GetMethod(nameof(GenericDisplayNameFixture<>.DoTheThing))!;
         var patch = new CapturedPatchFrame("SomeMod", "prefix", patchMethod);
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 0);

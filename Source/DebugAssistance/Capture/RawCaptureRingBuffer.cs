@@ -8,7 +8,7 @@ internal sealed class RawCaptureRingBuffer(
     int capacity = Constants.DefaultRawCaptureRingBufferCapacity
 )
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly List<RawCaptureKey> _order = [];
     private readonly Dictionary<RawCaptureKey, RawCapture> _byKey = [];
 

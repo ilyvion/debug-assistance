@@ -97,10 +97,7 @@ internal sealed class CapturedProbeHit : IExposable
         var bytes = Encoding.UTF8.GetBytes(
             string.Join("\n", targetDeclaringTypeName, targetMethodName, rawStackTrace)
         );
-        using var sha256 = SHA256.Create();
-        return BitConverter
-            .ToString(sha256.ComputeHash(bytes))
-            .Replace("-", "", StringComparison.Ordinal);
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     public void ExposeData()

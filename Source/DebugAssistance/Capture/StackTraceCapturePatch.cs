@@ -2,18 +2,24 @@ using System.Diagnostics;
 
 namespace DebugAssistance.Capture;
 
+// Captures pristine frames from the live Exception at the point its stack trace text is rendered,
+// before HarmonyMod (a soft dependency, not referenced by type) has a chance to collapse a repeat
+// occurrence into a frame-free "Duplicate stacktrace" placeholder.
+#if v1_7_OR_GREATER
+// On CoreCLR, Exception.ToString() renders through the virtual Exception.StackTrace getter, which
+// calls StackTrace.ToString(TraceFormat) — the method HarmonyMod postfixes to enhance the text —
+// so this prefix always runs ahead of it. The getter's private GetStackTrace() helper gets inlined
+// into it, so a patch on that helper never runs.
+[HarmonyPatch(typeof(Exception), nameof(Exception.StackTrace), MethodType.Getter)]
+#else
 // AppDomain.CurrentDomain.FirstChanceException does not fire in RimWorld's embedded Mono runtime
-// (confirmed empirically), so pristine frame capture happens here instead, by patching the same
-// method HarmonyMod itself patches to render (and cache-collapse) stack trace text:
-// System.Environment.GetStackTrace(Exception, bool). HarmonyPriority.First plus HarmonyBefore
-// guarantee this prefix runs ahead of HarmonyMod's own patch on the same method, so the live
-// Exception is always captured before HarmonyMod's text cache has a chance to collapse a repeat
-// occurrence into a frame-free "Duplicate stacktrace" placeholder. This only needs to outrun
-// HarmonyMod specifically (a soft dependency, not referenced by type), so it targets a stable BCL
-// method rather than any of HarmonyMod's own internals.
+// (confirmed empirically), so this patches the same method HarmonyMod itself patches to render
+// stack trace text: System.Environment.GetStackTrace(Exception, bool). HarmonyPriority.First plus
+// HarmonyBefore guarantee this prefix runs ahead of HarmonyMod's own patch on that method.
 [HarmonyPatch(typeof(Environment), "GetStackTrace")]
 [HarmonyPriority(Priority.First)]
 [HarmonyBefore("net.pardeike.rimworld.lib.harmony")]
+#endif
 internal static class StackTraceCapturePatch
 {
     private static RawCaptureRingBuffer? _ringBuffer;
@@ -21,8 +27,14 @@ internal static class StackTraceCapturePatch
     internal static void Initialize(RawCaptureRingBuffer ringBuffer) => _ringBuffer = ringBuffer;
 
 #pragma warning disable IDE0051 // Used by reflection
+#if v1_7_OR_GREATER
+    private static void Prefix(Exception __instance)
+    {
+        var e = __instance;
+#else
     private static void Prefix(Exception e)
     {
+#endif
         if (e is null || _ringBuffer is null)
         {
             return;
@@ -44,7 +56,7 @@ internal static class StackTraceCapturePatch
                     inner.GetType().FullName ?? inner.GetType().Name,
                     inner.Message,
                     innerTrace.GetFrames() ?? [],
-                    innerTrace.ToString()
+                    StackTraceText.Render(innerTrace)
                 )
             );
         }
@@ -54,7 +66,7 @@ internal static class StackTraceCapturePatch
                 e.GetType().FullName ?? e.GetType().Name,
                 e.Message,
                 frames,
-                stackTrace.ToString(),
+                StackTraceText.Render(stackTrace),
                 DateTime.UtcNow,
                 innerCauses
             )

@@ -124,10 +124,7 @@ internal sealed class CapturedError : IExposable
             }
         }
         var bytes = Encoding.UTF8.GetBytes(string.Join("\n", parts));
-        using var sha256 = SHA256.Create();
-        return BitConverter
-            .ToString(sha256.ComputeHash(bytes))
-            .Replace("-", "", StringComparison.Ordinal);
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     public void ExposeData()

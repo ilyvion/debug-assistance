@@ -15,43 +15,21 @@
         (what CI/release always use, per rimworld-utils' build_mod.yml) skips building it, and
         DevTools, entirely; neither DLL lands in a shipped release.
     -->
-    <!--
-        Without the DevTools reference (see below), this project has no Publicize items of its
-        own, so Krafs.Publicizer's generated IgnoresAccessChecksToAttribute merely shadows the
-        one already made public inside the referenced DebugAssistance assembly; CS0436 is
-        harmless here.
-    -->
-    <PropertyGroup Condition="'$(RimWorldVersion)' != '1.6'">
-        <NoWarn>$(NoWarn);CS0436</NoWarn>
-    </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\DebugAssistance\DebugAssistance.csproj">
             <CopyLocal>False</CopyLocal>
             <Private>false</Private>
         </ProjectReference>
-    </ItemGroup>
-    <!--
-        DevTools only supports RimWorld 1.6, so for any other RimWorldVersion this project builds
-        as an empty assembly: both the test sources and the DevTools reference are excluded
-        below. DevTools' own OutDir is relative to its clone location, so it's redirected to this
-        mod's 1.6/Assemblies folder.
-    -->
-    <ItemGroup Condition="'$(RimWorldVersion)' == '1.6'">
+        <!--
+            DevTools' own OutDir is relative to its clone location, so it's redirected to this
+            mod's <version>/Assemblies folder.
+        -->
         <ProjectReference
             Include="$(ProjectDependenciesBasePath)\Third-Party\DevTools\DevTools\DevTools.csproj"
-            AdditionalProperties="OutDir=$(MSBuildThisFileDirectory)..\..\1.6\Assemblies\"
+            AdditionalProperties="RimWorldVersion=$(RimWorldVersion);OutDir=$(MSBuildThisFileDirectory)..\..\$(RimWorldVersion)\Assemblies\"
         >
             <CopyLocal>False</CopyLocal>
             <Private>false</Private>
         </ProjectReference>
-        <!--
-            DevTools' transitive Lib.Harmony.Ref reference assembly lacks the IsExternalInit type
-            that the DebugAssistance assembly's init-only DTO properties bind to in the full
-            Lib.Harmony 0Harmony, so it's kept out of this project's compile references.
-        -->
-        <PackageReference Include="Lib.Harmony.Ref" Version="2.4.2" ExcludeAssets="all" />
-    </ItemGroup>
-    <ItemGroup Condition="'$(RimWorldVersion)' != '1.6'">
-        <Compile Remove="**/*.cs" />
     </ItemGroup>
 </Project>

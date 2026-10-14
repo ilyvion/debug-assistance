@@ -101,7 +101,7 @@ internal sealed class DebugAssistanceServer(
     private void HandleRequest(HttpListenerContext ctx)
     {
         var req = ctx.Request;
-        var parts = req.Url.PathParts();
+        var parts = req.Url?.PathParts() ?? [];
 
         try
         {
@@ -252,7 +252,13 @@ internal sealed class DebugAssistanceServer(
 
     private bool ServeFile(HttpListenerContext ctx)
     {
-        var reqPath = ctx.Request.Url.AbsolutePath;
+        var reqPath = ctx.Request.Url?.AbsolutePath;
+        if (reqPath is null)
+        {
+            ctx.Response.StatusCode = 404;
+            return false;
+        }
+
         var path = siteFolder + (reqPath == "/" ? "/index.html" : reqPath);
         var fullSiteFolder = Path.GetFullPath(siteFolder) + Path.DirectorySeparatorChar;
         var fullPath = Path.GetFullPath(path);

@@ -27,12 +27,8 @@ internal sealed class PromptTemplateTests
         _ = Directory.CreateDirectory(dir);
         var fileName = assemblyName.Name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.RunAndSave,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var typeBuilder = moduleBuilder.DefineType("Fixture.Target", TypeAttributes.Public);
 
         var methodBuilder = typeBuilder.DefineMethod(
@@ -53,7 +49,7 @@ internal sealed class PromptTemplateTests
         il.Emit(OpCodes.Ret);
 
         _ = typeBuilder.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return new Fixture(Path.Combine(dir, fileName), "Fixture.Target", "Broken", ilOffset);
     }

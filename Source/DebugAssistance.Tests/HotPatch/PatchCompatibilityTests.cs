@@ -94,9 +94,10 @@ internal sealed class PatchCompatibilityTests
     }
 #pragma warning restore IDE0060
 
-    private static MethodInfo Target(string name) => typeof(TargetFixture).GetMethod(name);
+    private static MethodInfo Target(string name) => typeof(TargetFixture).GetMethod(name)!;
 
-    private static MethodInfo Candidate(string name) => typeof(PatchFixtureMethods).GetMethod(name);
+    private static MethodInfo Candidate(string name) =>
+        typeof(PatchFixtureMethods).GetMethod(name)!;
 
     [Test]
     public static void RejectsANonStaticCandidateRegardlessOfPatchType() =>

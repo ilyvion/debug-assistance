@@ -10,7 +10,7 @@ internal sealed class HotPatchManager
 {
     internal const string HarmonyId = "ilyvion.debugassistance.hotpatch";
 
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly Harmony _harmony;
     private readonly List<OnTheFlyPatch> _activePatches = [];
 

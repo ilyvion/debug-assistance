@@ -252,7 +252,7 @@ internal static class MethodBrowser
     {
         var type = parameter.ParameterType;
         var isByRef = type.IsByRef;
-        var typeName = FormatTypeName(isByRef ? type.GetElementType() : type);
+        var typeName = FormatTypeName(isByRef ? type.GetElementType() ?? type : type);
         return isByRef ? $"{typeName} ByRef {parameter.Name}" : $"{typeName} {parameter.Name}";
     }
 

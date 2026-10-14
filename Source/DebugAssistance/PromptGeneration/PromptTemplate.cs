@@ -108,7 +108,10 @@ internal static class PromptTemplate
         );
         if (targetMethodDescription is { } target)
         {
-            _ = sb.AppendLine($"Its stub is already set up to target `{target}`.");
+            _ = sb.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"Its stub is already set up to target `{target}`."
+            );
         }
         _ = sb.AppendLine(
             "Keep whichever of the stub's Prefix/Postfix/Transpiler/Finalizer methods best fit the "
@@ -133,7 +136,10 @@ internal static class PromptTemplate
         );
         if (targetMethodDescription is { } target)
         {
-            _ = sb.AppendLine($"Its stub is already set up to target `{target}`.");
+            _ = sb.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"Its stub is already set up to target `{target}`."
+            );
         }
         _ = sb.AppendLine(
             "Keep whichever of the stub's Prefix/Postfix/Transpiler/Finalizer methods best fit the "
@@ -145,10 +151,14 @@ internal static class PromptTemplate
     private static void AppendErrorSummary(StringBuilder sb, CapturedError error)
     {
         _ = sb.AppendLine("## Error");
-        _ = sb.AppendLine($"- **DebugAssistance error code:** `{error.Code}`");
-        _ = sb.AppendLine($"- **Type:** `{error.ErrorTypeName}`");
-        _ = sb.AppendLine($"- **Message:** {error.Message}");
         _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"- **DebugAssistance error code:** `{error.Code}`"
+        );
+        _ = sb.AppendLine(CultureInfo.InvariantCulture, $"- **Type:** `{error.ErrorTypeName}`");
+        _ = sb.AppendLine(CultureInfo.InvariantCulture, $"- **Message:** {error.Message}");
+        _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
             $"- **Occurrences:** {error.OccurrenceCount} (first {error.FirstSeen:u}, last {error.LastSeen:u})"
         );
         _ = sb.AppendLine();
@@ -157,9 +167,16 @@ internal static class PromptTemplate
     private static void AppendProbeSummary(StringBuilder sb, CapturedProbeHit hit)
     {
         _ = sb.AppendLine("## Probe");
-        _ = sb.AppendLine($"- **DebugAssistance probe hit code:** `{hit.Code}`");
-        _ = sb.AppendLine($"- **Target method:** `{hit.TargetDisplayName}`");
         _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"- **DebugAssistance probe hit code:** `{hit.Code}`"
+        );
+        _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"- **Target method:** `{hit.TargetDisplayName}`"
+        );
+        _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
             $"- **Occurrences:** {hit.OccurrenceCount} (first {hit.FirstSeen:u}, last {hit.LastSeen:u})"
         );
         _ = sb.AppendLine();
@@ -173,7 +190,10 @@ internal static class PromptTemplate
         _ = sb.AppendLine("```");
         foreach (var frame in frames)
         {
-            _ = sb.AppendLine($"{frame.RawText} {FrameAnnotation(frame)}");
+            _ = sb.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"{frame.RawText} {FrameAnnotation(frame)}"
+            );
         }
         _ = sb.AppendLine("```");
         _ = sb.AppendLine();
@@ -211,12 +231,16 @@ internal static class PromptTemplate
         var heading = frame.DeclaringTypeName is { } declaringTypeName
             ? $"{declaringTypeName}.{frame.MethodName}"
             : frame.RawText;
-        _ = sb.AppendLine($"### Frame {index}: {heading} {FrameAnnotation(frame)}");
+        _ = sb.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"### Frame {index}: {heading} {FrameAnnotation(frame)}"
+        );
 
         if (frame.FileName is { } fileName)
         {
             var line = frame.LineNumber?.ToString(CultureInfo.InvariantCulture) ?? "?";
             _ = sb.AppendLine(
+                CultureInfo.InvariantCulture,
                 $"_Originally reported at {fileName}:{line} (from the original build machine, comes from the DLL's associated PDB; it is not necessarily the same as the line highlighted below, which comes from decompilation)._"
             );
         }
@@ -225,14 +249,17 @@ internal static class PromptTemplate
         var decompiled = FrameDecompiler.Decompile(frame);
         if (!decompiled.Succeeded)
         {
-            _ = sb.AppendLine($"_Could not decompile this frame: {decompiled.Error}_");
+            _ = sb.AppendLine(
+                CultureInfo.InvariantCulture,
+                $"_Could not decompile this frame: {decompiled.Error}_"
+            );
             _ = sb.AppendLine();
             return;
         }
 
         if (decompiled.AssemblyPath is { } assemblyPath)
         {
-            _ = sb.AppendLine($"_Assembly: `{assemblyPath}`_");
+            _ = sb.AppendLine(CultureInfo.InvariantCulture, $"_Assembly: `{assemblyPath}`_");
             _ = sb.AppendLine();
         }
 

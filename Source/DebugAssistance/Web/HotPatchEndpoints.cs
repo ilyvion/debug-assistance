@@ -27,7 +27,7 @@ internal static class HotPatchEndpoints
 
     // Held for the whole of every load and the patch changes that go with it, since a load can come
     // from a web request and from AssemblyWatcher at the same time.
-    private static readonly object LoadLock = new();
+    private static readonly Lock LoadLock = new();
 
     // A sync load of `path`, shared by ServeSyncLoad and AssemblyWatcher. Throws what
     // LiveAssemblyLoader.Load throws when the file can't be read or loaded.
@@ -191,7 +191,9 @@ internal static class HotPatchEndpoints
                 {
                     Path = entry.Path,
                     AssemblyName =
-                        entry.Loaded.Assembly.GetName().Name ?? entry.Loaded.Assembly.FullName,
+                        entry.Loaded.Assembly.GetName().Name
+                        ?? entry.Loaded.Assembly.FullName
+                        ?? "",
                     Generation = entry.Loaded.Generation,
                     Watching = watcher.IsWatching(entry.Path),
                     LastAutoReload = watcher.LastResult(entry.Path) is { } result
@@ -473,8 +475,8 @@ internal static class HotPatchEndpoints
         var entries = assemblies
             .Select(assembly => new AssemblyEntryDto
             {
-                Name = assembly.GetName().Name ?? assembly.FullName,
-                FullName = assembly.FullName,
+                Name = assembly.GetName().Name ?? assembly.FullName ?? "",
+                FullName = assembly.FullName ?? "",
                 TypeCount = CountCompatibleTypes(assembly, compatibleWith),
             })
             .Where(entry => entry.TypeCount > 0)
@@ -911,8 +913,8 @@ internal static class HotPatchEndpoints
     internal static BrowsedMethodDto ToDto(BrowsedMethod method) =>
         new()
         {
-            AssemblyName = method.Assembly.GetName().Name ?? method.Assembly.FullName,
-            AssemblyFullName = method.Assembly.FullName,
+            AssemblyName = method.Assembly.GetName().Name ?? method.Assembly.FullName ?? "",
+            AssemblyFullName = method.Assembly.FullName ?? "",
             MetadataToken = method.Method.MetadataToken,
             DeclaringTypeName = method.DeclaringType.FullName ?? method.DeclaringType.Name,
             Namespace = method.DeclaringType.Namespace ?? "",
@@ -935,7 +937,7 @@ internal static class HotPatchEndpoints
             PatchMethodDescription = DescribeMethod(patch.PatchMethod),
             PatchType = patch.PatchType.ToString(),
             SourceAssemblyPath = patch.SourceAssemblyPath,
-            SourceAssemblyName = patchAssembly.GetName().Name ?? patchAssembly.FullName,
+            SourceAssemblyName = patchAssembly.GetName().Name ?? patchAssembly.FullName ?? "",
             SourceAssemblyGeneration = patch.SourceAssemblyGeneration,
         };
     }
@@ -948,13 +950,13 @@ internal static class HotPatchEndpoints
         {
             Target = new MethodRefDto
             {
-                AssemblyFullName = discovered.Target.Module.Assembly.FullName,
+                AssemblyFullName = discovered.Target.Module.Assembly.FullName ?? "",
                 MetadataToken = discovered.Target.MetadataToken,
             },
             TargetDescription = DescribeMethod(discovered.Target),
             PatchMethod = new MethodRefDto
             {
-                AssemblyFullName = discovered.PatchMethod.Module.Assembly.FullName,
+                AssemblyFullName = discovered.PatchMethod.Module.Assembly.FullName ?? "",
                 MetadataToken = discovered.PatchMethod.MetadataToken,
             },
             PatchMethodDescription = DescribeMethod(discovered.PatchMethod),
@@ -1004,11 +1006,11 @@ internal static class HotPatchEndpoints
             PatchType = patch.PatchType.ToString(),
             PatchMethod = new MethodRefDto
             {
-                AssemblyFullName = patchAssembly.FullName,
+                AssemblyFullName = patchAssembly.FullName ?? "",
                 MetadataToken = patch.PatchMethod.MetadataToken,
             },
             PatchMethodDescription = DescribeMethod(patch.PatchMethod),
-            SourceAssemblyName = patchAssembly.GetName().Name ?? patchAssembly.FullName,
+            SourceAssemblyName = patchAssembly.GetName().Name ?? patchAssembly.FullName ?? "",
         };
     }
 

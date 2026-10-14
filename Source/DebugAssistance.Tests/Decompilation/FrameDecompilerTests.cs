@@ -29,12 +29,8 @@ internal sealed class FrameDecompilerTests
         _ = Directory.CreateDirectory(dir);
         var fileName = assemblyName.Name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.RunAndSave,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var typeBuilder = moduleBuilder.DefineType("Fixture.Target", TypeAttributes.Public);
 
         // A no-op sink the "AddOne" body below calls between computing and returning its result —
@@ -75,7 +71,7 @@ internal sealed class FrameDecompilerTests
         il.Emit(OpCodes.Ret);
 
         _ = typeBuilder.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return new Fixture(
             Path.Combine(dir, fileName),
@@ -315,12 +311,8 @@ internal sealed class FrameDecompilerTests
         var fileName = Path.GetFileName(path);
         var assemblyName = new AssemblyName(Path.GetFileNameWithoutExtension(fileName));
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir!, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var typeBuilder = moduleBuilder.DefineType("Fixture.Target", TypeAttributes.Public);
         var methodBuilder = typeBuilder.DefineMethod(
             "AddConstant",
@@ -336,7 +328,7 @@ internal sealed class FrameDecompilerTests
         il.Emit(OpCodes.Ret);
 
         _ = typeBuilder.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
     }
 
     // Regression test for OPP-001: FrameDecompiler.GetOrDecompile keys its cache purely on
@@ -397,7 +389,7 @@ internal sealed class FrameDecompilerTests
         var method = typeof(FrameDecompilerTests).GetMethod(
             nameof(ProbeMethodForPatchFallback),
             BindingFlags.NonPublic | BindingFlags.Static
-        );
+        )!;
         var patch = new CapturedPatchFrame("some.mod", "prefix", method)
         {
             // Simulates a reload from a save: the transient live Method reference is gone,

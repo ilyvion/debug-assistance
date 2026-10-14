@@ -34,8 +34,7 @@ internal static class TranslationsEndpoint
 
     internal static IReadOnlyList<string> ExtractKeys(XDocument frontEndXml) =>
         [
-            .. frontEndXml
-                .Root.Elements()
+            .. (frontEndXml.Root?.Elements() ?? [])
                 .Select(element => element.Name.LocalName)
                 .Where(name => name.StartsWith(KeyPrefix, StringComparison.Ordinal))
                 .Select(name => name[KeyPrefix.Length..]),

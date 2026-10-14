@@ -132,6 +132,42 @@ internal sealed class ProbeManagerTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void DynamicCallerTarget() { }
+
+    [Test]
+    public static void ProbingAMethodCalledFromADynamicMethodRecordsItsHitsWithoutThrowing()
+    {
+        var hitStore = new ProbeHitStore(() => 500);
+        var manager = new ProbeManager(
+            hitStore,
+            "test.debugassistance.probemanagertests.dynamiccaller",
+            maxInvocations: () => 1000
+        );
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(DynamicCallerTarget));
+        // A compiled expression tree runs as a DynamicMethod, putting one on the probed stack.
+        var dynamicCaller = System
+            .Linq.Expressions.Expression.Lambda<Action>(
+                System.Linq.Expressions.Expression.Call(target)
+            )
+            .Compile();
+
+        var (probe, error) = manager.AddProbe(target);
+        Expect.IsTrue(error is null);
+
+        dynamicCaller();
+        dynamicCaller();
+
+        Expect.IsTrue(probe!.IsActive);
+        Expect.AreEqual(2L, probe.TotalInvocationCount);
+        Expect.AreEqual(1, probe.UniqueHitCount);
+        var hits = hitStore.Snapshot();
+        Expect.AreEqual(1, hits.Count);
+        Expect.AreEqual(2, hits[0].OccurrenceCount);
+
+        _ = manager.RemoveProbe(probe.Id);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void FailingRecordTarget() { }
 
     [Test]

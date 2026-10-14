@@ -10,6 +10,7 @@ Open the Error Inspector from a debug hotbar button or a browser to see a filter
 The Hot Patch view lets you load a Harmony patch assembly you've built yourself, pick its Prefix/Postfix/Transpiler/Finalizer methods and a target method from any loaded mod, and apply or remove it live, without restarting the game. There is no sandboxing.</description>
     <supportedVersions>
         <li>1.6</li>
+        <li>1.7</li>
     </supportedVersions>
     <modVersion>0.3.0</modVersion>
     <modDependencies>

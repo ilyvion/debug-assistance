@@ -18,11 +18,11 @@ internal sealed class OnTheFlyPatchTests
         var target = typeof(OnTheFlyPatchTests).GetMethod(
             nameof(FixtureTarget),
             BindingFlags.NonPublic | BindingFlags.Static
-        );
+        )!;
         var patchMethod = typeof(OnTheFlyPatchTests).GetMethod(
             nameof(FixturePatchMethod),
             BindingFlags.NonPublic | BindingFlags.Static
-        );
+        )!;
 
         var patch = OnTheFlyPatch.Create(
             target,
@@ -49,11 +49,11 @@ internal sealed class OnTheFlyPatchTests
         var target = typeof(OnTheFlyPatchTests).GetMethod(
             nameof(FixtureTarget),
             BindingFlags.NonPublic | BindingFlags.Static
-        );
+        )!;
         var patchMethod = typeof(OnTheFlyPatchTests).GetMethod(
             nameof(FixturePatchMethod),
             BindingFlags.NonPublic | BindingFlags.Static
-        );
+        )!;
 
         var first = OnTheFlyPatch.Create(
             target,

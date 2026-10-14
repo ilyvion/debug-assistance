@@ -6,7 +6,7 @@ namespace DebugAssistance.Probes;
 // dedupe-key + insertion-order list, same locking pattern), just typed for CapturedProbeHit.
 internal sealed class ProbeHitStore(Func<int>? maxCapturedEntries = null)
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly List<CapturedProbeHit> _entries = [];
     private readonly Dictionary<string, CapturedProbeHit> _byKey = [];
     private readonly Func<int> _maxCapturedEntries =

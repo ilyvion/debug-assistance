@@ -5,7 +5,7 @@ namespace DebugAssistance.HotPatch;
 // sync reload (HotPatchSync) doesn't re-apply them. Session-only, like the loaded paths themselves.
 internal sealed class DiscoveredPatchExclusions
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly Dictionary<string, HashSet<PatchIdentity>> _byPath = [];
 
     internal void Exclude(string path, PatchIdentity identity)

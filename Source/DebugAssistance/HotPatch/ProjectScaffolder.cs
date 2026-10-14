@@ -187,13 +187,14 @@ internal static class ProjectScaffolder
     private static List<string> BuildDebugAssistanceReferenceItemGroup()
     {
         var assembly = Assembly.GetExecutingAssembly();
+        var name = assembly.GetName().Name;
         var path = GetAssemblyFilePath(assembly);
-        return path is null
+        return name is null || path is null
             ? []
             :
             [
                 "    <ItemGroup>",
-                $"        <Reference Include=\"{EscapeXmlAttribute(assembly.GetName().Name)}\">",
+                $"        <Reference Include=\"{EscapeXmlAttribute(name)}\">",
                 $"            <HintPath>{EscapeXmlAttribute(path)}</HintPath>",
                 "            <Private>false</Private>",
                 "        </Reference>",
@@ -211,8 +212,8 @@ internal static class ProjectScaffolder
     {
         var references = CollectThirdPartyReferenceAssemblies(targetMethod)
             .Select(assembly => (assembly.GetName().Name, Path: GetAssemblyFilePath(assembly)))
-            .Where(reference => reference.Path is not null)
-            .Select(reference => (reference.Name, Path: reference.Path!))
+            .Where(reference => reference.Name is not null && reference.Path is not null)
+            .Select(reference => (Name: reference.Name!, Path: reference.Path!))
             .ToList();
 
         if (references.Count == 0)
@@ -241,6 +242,7 @@ internal static class ProjectScaffolder
     {
         var assemblyNames = CollectNonPublicReferencedTypes(targetMethod)
             .Select(type => type.Assembly.GetName().Name)
+            .OfType<string>()
             .Distinct()
             .ToList();
 
@@ -507,9 +509,9 @@ internal static class ProjectScaffolder
         }
 
         List<string> parts = [];
-        if (!method.IsStatic)
+        if (!method.IsStatic && method.DeclaringType is { } declaringType)
         {
-            parts.Add($"{CSharpTypeFormatter.FormatType(method.DeclaringType)} __instance");
+            parts.Add($"{CSharpTypeFormatter.FormatType(declaringType)} __instance");
         }
 
         parts.AddRange(
@@ -535,5 +537,6 @@ internal static class ProjectScaffolder
         return string.Join(", ", parts);
     }
 
-    private static Type StripByRef(Type type) => type.IsByRef ? type.GetElementType() : type;
+    private static Type StripByRef(Type type) =>
+        type.IsByRef ? type.GetElementType() ?? type : type;
 }

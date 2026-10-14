@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dependencies
+
+- ilyvion's Laboratory: v0.25.1
+
+> [!IMPORTANT]  
+> This release requires an update to ilyvion's Laboratory!
+
+### Added
+
+- Support for RimWorld 1.7.
+
 ### Fixed
 
 - A probe that runs into a problem while recording a call now stops itself and logs the problem, instead of making the probed method throw on every call. The Active probes panel shows that it stopped because it failed.

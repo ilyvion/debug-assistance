@@ -100,6 +100,9 @@ internal static class PatchAttributeScanner
             or HarmonyPatchType.ReversePatch
             or HarmonyPatchType.InnerPrefix
             or HarmonyPatchType.InnerPostfix
+#if v1_7_OR_GREATER
+            or HarmonyPatchType.InnerFinalizer
+#endif
             or null => null,
             _ => null,
         };

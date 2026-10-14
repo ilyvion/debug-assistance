@@ -17,7 +17,7 @@ internal static class MethodSearchCache
 
     private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(15);
 
-    private static readonly object Lock = new();
+    private static readonly Lock Lock = new();
 
     // Most-recently-used at the front, so a hit's touch and an overflow eviction are both O(1).
     private static readonly LinkedList<(string Key, Entry Entry)> Order = new();
@@ -90,9 +90,9 @@ internal static class MethodSearchCache
             );
             Nodes[key] = node;
 
-            while (Nodes.Count > Math.Max(1, maxEntries))
+            while (Nodes.Count > Math.Max(1, maxEntries) && Order.Last is { } oldest)
             {
-                RemoveNode(Order.Last);
+                RemoveNode(oldest);
             }
         }
     }

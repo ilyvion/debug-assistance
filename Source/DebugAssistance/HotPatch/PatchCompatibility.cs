@@ -138,7 +138,8 @@ internal static class PatchCompatibility
     private static Type? TargetReturnType(MethodBase target) =>
         target is MethodInfo info ? info.ReturnType : null;
 
-    private static Type ElementType(Type type) => type.IsByRef ? type.GetElementType() : type;
+    private static Type ElementType(Type type) =>
+        type.IsByRef ? type.GetElementType() ?? type : type;
 
     // Permissive either-direction assignability check (plus an `object` escape hatch) rather than
     // exact type equality -- this filter only needs to catch obviously wrong candidates, not

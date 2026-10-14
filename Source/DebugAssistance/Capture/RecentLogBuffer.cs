@@ -15,7 +15,7 @@ internal sealed class RecentLogBuffer(int capacity = RecentLogBuffer.DefaultCapa
 {
     internal const int DefaultCapacity = 1000;
 
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly Queue<RecentLogEntry> _entries = new();
     private long _lastSequence;
 

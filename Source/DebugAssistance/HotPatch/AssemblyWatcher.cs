@@ -31,7 +31,7 @@ internal sealed class AssemblyWatcher : IDisposable
         internal AutoReloadResult? LastResult;
     }
 
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly object _pollLock = new();
     private readonly Dictionary<string, WatchState> _watched = [];
     private readonly Func<string, FileStamp?> _readStamp;

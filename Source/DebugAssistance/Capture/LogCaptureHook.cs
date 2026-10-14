@@ -10,7 +10,7 @@ namespace DebugAssistance.Capture;
 // unreliable to correlate against afterwards.
 internal static class LogCaptureHook
 {
-    private static readonly object PendingLock = new();
+    private static readonly Lock PendingLock = new();
     private static (StackFrame[] Frames, string RawText)? _pendingFrameCapture;
     private static string? _enqueueCapturedText;
 
@@ -90,9 +90,18 @@ internal static class LogCaptureHook
         RawCaptureRingBuffer ringBuffer,
         string text,
         Func<bool>? captureEnabled = null
+    ) => CaptureFromLogMessage(store, ringBuffer, text, TakePendingFrameCapture(), captureEnabled);
+
+    // `pending` is the live call-site capture to fall back on, taken by the caller instead of from
+    // ExtractStackTraceCapturePatch's hand-off.
+    internal static void CaptureFromLogMessage(
+        CaptureStore store,
+        RawCaptureRingBuffer ringBuffer,
+        string text,
+        (StackFrame[] Frames, string RawText)? pending,
+        Func<bool>? captureEnabled = null
     )
     {
-        var pending = TakePendingFrameCapture();
         if (captureEnabled?.Invoke() == false)
         {
             return;

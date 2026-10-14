@@ -28,12 +28,8 @@ internal sealed class MethodBrowserTests
         _ = Directory.CreateDirectory(dir);
         var fileName = assemblyName.Name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.Save,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
 
         var baseType = moduleBuilder.DefineType(
             "Fixture.Base",
@@ -112,7 +108,7 @@ internal sealed class MethodBrowserTests
         );
         _ = otherType.CreateType();
 
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return new Fixture(Path.Combine(dir, fileName));
     }
@@ -365,7 +361,12 @@ internal sealed class MethodBrowserTests
         var namespaces = MethodBrowser.BrowseNamespaces(assembly);
 
         var fixtureNamespace = namespaces.Single(ns => ns.Name == "Fixture");
+#if v1_7_OR_GREATER
+        // CoreCLR rejects Broken at GetTypes() time, so only the other six types load.
+        Expect.AreEqual(6, fixtureNamespace.TypeCount);
+#else
         Expect.AreEqual(7, fixtureNamespace.TypeCount);
+#endif
     }
 
     [Test]
@@ -394,7 +395,7 @@ internal sealed class MethodBrowserTests
     public static void BrowseMethodsListsOnlyTheGivenTypesOwnDeclaredMethods()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var goodType = assembly.GetType("Fixture.Good");
+        var goodType = assembly.GetType("Fixture.Good")!;
 
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
@@ -408,7 +409,7 @@ internal sealed class MethodBrowserTests
     public static void BrowseMethodsIncludesConstructorsAsConstructorInfo()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var goodType = assembly.GetType("Fixture.Good");
+        var goodType = assembly.GetType("Fixture.Good")!;
 
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
@@ -433,7 +434,7 @@ internal sealed class MethodBrowserTests
     {
         var method = typeof(SignatureFixtureMethods).GetMethod(
             nameof(SignatureFixtureMethods.WithNamedParams)
-        );
+        )!;
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -447,7 +448,7 @@ internal sealed class MethodBrowserTests
     {
         var method = typeof(SignatureFixtureMethods).GetMethod(
             nameof(SignatureFixtureMethods.WithByRefParam)
-        );
+        )!;
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -459,7 +460,7 @@ internal sealed class MethodBrowserTests
     {
         var method = typeof(SignatureFixtureMethods).GetMethod(
             nameof(SignatureFixtureMethods.WithCustomTypeParam)
-        );
+        )!;
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -482,7 +483,7 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureUsesTheDeclaringTypeNameForAConstructor()
     {
-        var ctor = typeof(WithConstructorParams).GetConstructor([typeof(int), typeof(string)]);
+        var ctor = typeof(WithConstructorParams).GetConstructor([typeof(int), typeof(string)])!;
 
         var signature = MethodBrowser.FormatSignature(ctor);
 
@@ -507,7 +508,7 @@ internal sealed class MethodBrowserTests
             null,
             Type.EmptyTypes,
             null
-        );
+        )!;
 
         var signature = MethodBrowser.FormatSignature(cctor);
 

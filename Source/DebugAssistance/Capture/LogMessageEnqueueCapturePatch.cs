@@ -7,7 +7,10 @@ namespace DebugAssistance.Capture;
 // other mods can rewrite log text between here and whatever eventually reaches that Unity event, so
 // LogCaptureHook.Handle (which listens to that event) never tries to correlate against it — this
 // patch hands the message and its already-correlated trace straight to LogCaptureHook instead.
-// Every message, whatever its type, is also recorded into the RecentLogBuffer.
+// Every message, whatever its type, is also recorded into the RecentLogBuffer. On 1.7, Verse.Log
+// reaches Enqueue only after its message has passed through the engine's logging pipeline (and,
+// for a message logged off the main thread, only later from the main thread), so errors are
+// captured by LogNotifyCapturePatch instead.
 [HarmonyPatch]
 [HarmonyPriority(Priority.First)]
 internal static class LogMessageEnqueueCapturePatch
@@ -42,12 +45,36 @@ internal static class LogMessageEnqueueCapturePatch
     {
         _recentLog?.Add(msg.type, msg.text, msg.StackTrace, DateTime.UtcNow);
 
+#if !v1_7_OR_GREATER
         if (_store is null || _ringBuffer is null || msg.type != LogMessageType.Error)
         {
             return;
         }
 
         LogCaptureHook.CaptureFromLogMessage(_store, _ringBuffer, msg.text, _captureEnabled);
+#endif
     }
 #pragma warning restore IDE0051
+
+#if v1_7_OR_GREATER
+    // LogNotifyCapturePatch's entry point for an error logged through Verse.Log.
+    internal static void CaptureError(
+        string text,
+        (System.Diagnostics.StackFrame[] Frames, string RawText)? liveCapture
+    )
+    {
+        if (_store is null || _ringBuffer is null)
+        {
+            return;
+        }
+
+        LogCaptureHook.CaptureFromLogMessage(
+            _store,
+            _ringBuffer,
+            text,
+            liveCapture,
+            _captureEnabled
+        );
+    }
+#endif
 }

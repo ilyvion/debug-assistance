@@ -17,6 +17,11 @@ namespace DebugAssistance.Capture;
 internal static class ExtractStackTraceCapturePatch
 {
 #pragma warning disable IDE0051 // Used by reflection
+#if v1_7_OR_GREATER
+    // Verse.Log doesn't call ExtractStackTrace on 1.7; LogNotifyCapturePatch captures instead.
+    private static bool Prepare() => false;
+#endif
+
     private static void Prefix()
     {
         var stackTrace = new StackTrace(1, fNeedFileInfo: true);

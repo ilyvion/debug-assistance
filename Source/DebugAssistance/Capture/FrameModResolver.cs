@@ -92,7 +92,14 @@ internal static class FrameModResolver
         var name = assembly.GetName().Name;
         return name switch
         {
+            null => null,
             "Assembly-CSharp" => "RimWorld",
+#if v1_7_OR_GREATER
+            // The game's host executable and its Waylith engine, and the stand-ins for Unity's API.
+            "RimWorld" => "RimWorld",
+            _ when name.StartsWith("Waylith", StringComparison.Ordinal) => "Waylith",
+            "UnityStubs" => "Waylith",
+#endif
             _ when name.StartsWith("UnityEngine", StringComparison.Ordinal) => "Unity",
             "mscorlib" or "netstandard" => ".NET Runtime",
             _ when name.StartsWith("System", StringComparison.Ordinal) => ".NET Runtime",

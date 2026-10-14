@@ -1,4 +1,3 @@
-using System.Reflection.Emit;
 using DebugAssistance.HotPatch;
 using DevTools.Testing;
 
@@ -25,18 +24,14 @@ internal sealed class LiveAssemblyLoaderTests
         _ = Directory.CreateDirectory(dir);
         var fileName = assemblyName.Name + ".dll";
 
-        var assemblyBuilder = AppDomain.CurrentDomain.DefineDynamicAssembly(
-            assemblyName,
-            AssemblyBuilderAccess.RunAndSave,
-            dir
-        );
-        var moduleBuilder = assemblyBuilder.DefineDynamicModule(assemblyName.Name, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var moduleBuilder = assemblyBuilder.Module;
         var typeBuilder = moduleBuilder.DefineType(
             markerTypeName,
             TypeAttributes.Public | TypeAttributes.Class
         );
         _ = typeBuilder.CreateType();
-        assemblyBuilder.Save(fileName);
+        assemblyBuilder.Save();
 
         return File.ReadAllBytes(Path.Combine(dir, fileName));
     }
@@ -221,6 +216,87 @@ internal sealed class LiveAssemblyLoaderTests
             first.Assembly.ManifestModule.ModuleVersionId
                 == second.Assembly.ManifestModule.ModuleVersionId
         );
+    }
+
+    private static int _reloadedPostfixTargetCalls;
+
+    // The exception handler makes Harmony on 1.7 compile the patched method into a generated
+    // assembly bound to the patch method's exact assembly.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReloadedPostfixTarget()
+    {
+        try
+        {
+            _reloadedPostfixTargetCalls++;
+        }
+        catch (InvalidOperationException) { }
+    }
+
+    // A static, parameterless no-op `Fixture.Patches.Postfix`, usable as a Harmony postfix.
+    private static byte[] BuildPostfixFixtureBytes()
+    {
+        var assemblyName = new AssemblyName($"DALiveAssemblyLoaderPostfix_{Guid.NewGuid():N}");
+        var dir = Path.Combine(Path.GetTempPath(), "DebugAssistanceTests");
+        _ = Directory.CreateDirectory(dir);
+        var fileName = assemblyName.Name + ".dll";
+
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
+        var type = assemblyBuilder.Module.DefineType(
+            "Fixture.Patches",
+            TypeAttributes.Public | TypeAttributes.Class
+        );
+        var method = type.DefineMethod(
+            "Postfix",
+            MethodAttributes.Public | MethodAttributes.Static,
+            typeof(void),
+            Type.EmptyTypes
+        );
+        method.GetILGenerator().Emit(System.Reflection.Emit.OpCodes.Ret);
+        _ = type.CreateType();
+        assemblyBuilder.Save();
+
+        return File.ReadAllBytes(Path.Combine(dir, fileName));
+    }
+
+    // Harmony binds a patch method to the exact loaded assembly declaring it, so a reload of a
+    // path, which keeps its simple name, must not resolve back to an earlier generation.
+    [Test]
+    public static void APatchMethodFromAReloadedGenerationCanBeApplied()
+    {
+        var path = UniqueFixturePath();
+        File.WriteAllBytes(path, BuildPostfixFixtureBytes());
+        var loader = new LiveAssemblyLoader();
+        var first = loader.Load(path);
+        var second = loader.Load(path);
+        var manager = new HotPatchManager("test.debugassistance.liveassemblyloadertests.reload");
+        var target = AccessTools.Method(
+            typeof(LiveAssemblyLoaderTests),
+            nameof(ReloadedPostfixTarget)
+        );
+        try
+        {
+            foreach (var loaded in new[] { first, second })
+            {
+                var (patch, error) = manager.Apply(
+                    target,
+                    loaded.Assembly.GetType("Fixture.Patches")!.GetMethod("Postfix")!,
+                    OnTheFlyPatchType.Postfix,
+                    path,
+                    loaded.Generation
+                );
+
+                Expect.IsTrue(error is null, error ?? "");
+                Expect.IsTrue(patch is not null);
+            }
+
+            var callsBefore = _reloadedPostfixTargetCalls;
+            ReloadedPostfixTarget();
+            Expect.AreEqual(callsBefore + 1, _reloadedPostfixTargetCalls);
+        }
+        finally
+        {
+            _ = manager.RemoveMany([.. manager.ActivePatches.Select(patch => patch.Id)]);
+        }
     }
 
     [Test]

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+    <ilyvion.Laboratory.VersionCheckDef>
+        <defName>DA_VersionCheck</defName>
+        <modName>Debug Assistance</modName>
+        <majorVersion>0</majorVersion>
+        <minorVersion>25</minorVersion>
+    </ilyvion.Laboratory.VersionCheckDef>
+</Defs>
