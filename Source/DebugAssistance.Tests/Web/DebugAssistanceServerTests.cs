@@ -20,6 +20,52 @@ internal sealed class DebugAssistanceServerTests
         return port;
     }
 
+    // A port that's already taken made listener.Start() throw out of the server thread, which
+    // crashed the process on 1.7; Start() now logs a message and returns instead.
+    [Test]
+    [ErrorsAllowed("DebugAssistance could not start its web server on port")]
+    public static void StartReturnsWithoutThrowingWhenPortIsAlreadyInUse()
+    {
+        var port = FindFreeTcpPort();
+        using var occupant = new HttpListener();
+        occupant.Prefixes.Add($"http://localhost:{port}/");
+        occupant.Start();
+
+        using var server = new DebugAssistanceServer(
+            port,
+            Path.GetTempPath(),
+            allowExternalConnections: false
+        );
+        Exception? threadException = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                server.Start();
+            }
+            catch (Exception e)
+            {
+                threadException = e;
+            }
+        });
+        thread.Start();
+
+        if (!thread.Join(TimeSpan.FromSeconds(5)))
+        {
+            server.Stop();
+            throw new TimeoutException("Server thread did not exit after failing to bind the port");
+        }
+
+        if (threadException is not null)
+        {
+            throw new InvalidOperationException(
+                "Start() threw instead of handling the port conflict",
+                threadException
+            );
+        }
+    }
+
     // Regression test for a bug where Stop() closed the HttpListener out from under the accept
     // loop's blocking GetContext() call, which threw an exception nothing caught, crashing the
     // process. Start()/HandleRequests() now races a pending accept against a stop signal instead

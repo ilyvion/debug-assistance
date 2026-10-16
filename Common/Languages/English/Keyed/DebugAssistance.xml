@@ -2,6 +2,7 @@
 <LanguageData>
     <DebugAssistance.Inspector.OpenTooltip>Open the DebugAssistance error inspector in your web browser</DebugAssistance.Inspector.OpenTooltip>
     <DebugAssistance.Inspector.OpenTooltipDisabled>The DebugAssistance error inspector's web server is disabled in mod settings.</DebugAssistance.Inspector.OpenTooltipDisabled>
+    <DebugAssistance.Server.StartFailed>DebugAssistance could not start its web server on port {0}: {1} (error code {2}). Another program, or another running copy of RimWorld, is probably already using that port. The error inspector and MCP server will not be available until you pick a different port in the mod settings and click 'Restart server'.</DebugAssistance.Server.StartFailed>
     <DebugAssistance.Decompile.NoFrameInfo>Not enough information was captured for this frame to decompile it.</DebugAssistance.Decompile.NoFrameInfo>
     <DebugAssistance.Decompile.NotCurrentlyLoaded>Source not currently available: the mod assembly for this frame is not currently loaded.</DebugAssistance.Decompile.NotCurrentlyLoaded>
     <DebugAssistance.Decompile.MethodNotFound>Could not find method '{0}' on type '{1}' in the currently loaded assembly. It may be a different version than when this error was captured.</DebugAssistance.Decompile.MethodNotFound>

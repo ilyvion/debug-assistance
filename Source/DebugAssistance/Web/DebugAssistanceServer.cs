@@ -32,7 +32,17 @@ internal sealed class DebugAssistanceServer(
         listener.Prefixes.Add(
             allowExternalConnections ? $"http://+:{port}/" : $"http://localhost:{port}/"
         );
-        listener.Start();
+
+        try
+        {
+            listener.Start();
+        }
+        catch (HttpListenerException e)
+        {
+            Log.Error("DebugAssistance.Server.StartFailed".Translate(port, e.Message, e.ErrorCode));
+            listener.Close();
+            return;
+        }
 
         HandleRequests(listener);
 

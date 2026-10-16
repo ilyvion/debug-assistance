@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A probe that runs into a problem while recording a call now stops itself and logs the problem, instead of making the probed method throw on every call. The Active probes panel shows that it stopped because it failed.
+- If the web server's port is already in use, DebugAssistance now logs a clear error explaining what happened and how to pick a different port, instead of crashing the game on RimWorld 1.7 or failing silently on 1.6.
 
 ## [0.3.0] - 2026-10-11
 
