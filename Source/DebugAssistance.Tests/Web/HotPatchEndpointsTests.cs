@@ -48,7 +48,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 
@@ -597,7 +598,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 
@@ -700,7 +702,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 
@@ -803,7 +806,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 
@@ -896,7 +900,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 
@@ -1035,7 +1040,8 @@ internal sealed class HotPatchEndpointsTests
             allowExternalConnections: false
         );
 
-        var thread = new Thread(server.Start);
+        server.Listen();
+        var thread = new Thread(server.Run);
         thread.Start();
         Thread.Sleep(200);
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The game no longer crashes during startup on RimWorld 1.7 when DebugAssistance's web server port is already in use, for example by another running copy of RimWorld. The error explaining the problem now appears in the log once the game has finished loading.
+
 ## [0.4.0] - 2026-10-16
 
 ### Dependencies

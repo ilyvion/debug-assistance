@@ -20,11 +20,10 @@ internal sealed class DebugAssistanceServerTests
         return port;
     }
 
-    // A port that's already taken made listener.Start() throw out of the server thread, which
-    // crashed the process on 1.7; Start() now logs a message and returns instead.
+    // Any exception escaping the server thread crashes the process on 1.7, so a port conflict has
+    // to surface on the thread that calls Listen() instead.
     [Test]
-    [ErrorsAllowed("DebugAssistance could not start its web server on port")]
-    public static void StartReturnsWithoutThrowingWhenPortIsAlreadyInUse()
+    public static void ListenThrowsOnCallerThreadWhenPortIsAlreadyInUse()
     {
         var port = FindFreeTcpPort();
         using var occupant = new HttpListener();
@@ -36,34 +35,25 @@ internal sealed class DebugAssistanceServerTests
             Path.GetTempPath(),
             allowExternalConnections: false
         );
-        Exception? threadException = null;
 
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                server.Start();
-            }
-            catch (Exception e)
-            {
-                threadException = e;
-            }
-        });
-        thread.Start();
+        _ = Expect.Throws<HttpListenerException>(server.Listen);
+    }
 
-        if (!thread.Join(TimeSpan.FromSeconds(5)))
-        {
-            server.Stop();
-            throw new TimeoutException("Server thread did not exit after failing to bind the port");
-        }
+    // Regression test for a startup crash: the port-conflict message was translated on the server
+    // thread from the mod constructor, before any language was loaded, which threw out of that
+    // thread and took the process down.
+    [Test]
+    [ErrorsAllowed("DebugAssistance could not start its web server on port")]
+    public static void WebServerStartLogsInsteadOfThrowingWhenPortIsAlreadyInUse()
+    {
+        var port = FindFreeTcpPort();
+        using var occupant = new HttpListener();
+        occupant.Prefixes.Add($"http://localhost:{port}/");
+        occupant.Start();
 
-        if (threadException is not null)
-        {
-            throw new InvalidOperationException(
-                "Start() threw instead of handling the port conflict",
-                threadException
-            );
-        }
+        using var webServer = new DebugAssistanceWebServer(DebugAssistanceMod.Instance.Content);
+
+        Expect.DoesNotThrow(() => webServer.Start(port, allowExternalConnections: false));
     }
 
     // Regression test for a bug where Stop() closed the HttpListener out from under the accept
@@ -79,13 +69,14 @@ internal sealed class DebugAssistanceServerTests
             Path.GetTempPath(),
             allowExternalConnections: false
         );
+        server.Listen();
         Exception? threadException = null;
 
         var thread = new Thread(() =>
         {
             try
             {
-                server.Start();
+                server.Run();
             }
             catch (Exception e)
             {

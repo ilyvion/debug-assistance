@@ -23,10 +23,11 @@ internal sealed class DebugAssistanceServer(
     private readonly ManualResetEvent _stopSignal = new(initialState: false);
     private bool _disposed;
 
-    public void Start()
+    // Binds the port on the caller's thread, throwing HttpListenerException if it's unavailable,
+    // so the failure is reported there rather than escaping the background thread Run() is on.
+    public void Listen()
     {
         var listener = new HttpListener();
-        _listener = listener;
         // "localhost" binds loopback interfaces only; "+" binds all interfaces on the port,
         // which is what actually lets a request from another device reach the listener at all.
         listener.Prefixes.Add(
@@ -37,12 +38,19 @@ internal sealed class DebugAssistanceServer(
         {
             listener.Start();
         }
-        catch (HttpListenerException e)
+        catch
         {
-            Log.Error("DebugAssistance.Server.StartFailed".Translate(port, e.Message, e.ErrorCode));
             listener.Close();
-            return;
+            throw;
         }
+
+        _listener = listener;
+    }
+
+    public void Run()
+    {
+        var listener =
+            _listener ?? throw new InvalidOperationException("Listen() must succeed before Run()");
 
         HandleRequests(listener);
 

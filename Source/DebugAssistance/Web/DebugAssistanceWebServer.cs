@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace DebugAssistance.Web;
 
 // Owns the DebugAssistanceServer + the background thread its blocking accept loop runs on.
@@ -17,8 +19,26 @@ internal sealed class DebugAssistanceWebServer(ModContentPack content) : IDispos
             return;
         }
 
-        _server = new DebugAssistanceServer(port, _sitePath, allowExternalConnections);
-        _serverThread = new Thread(_server.Start);
+        var server = new DebugAssistanceServer(port, _sitePath, allowExternalConnections);
+        try
+        {
+            server.Listen();
+        }
+        catch (HttpListenerException e)
+        {
+            server.Dispose();
+            // At startup this runs from the mod constructor, before any language is loaded, so
+            // the translated message waits until loading has finished.
+            LongEventHandler.ExecuteWhenFinished(() =>
+                Log.Error(
+                    "DebugAssistance.Server.StartFailed".Translate(port, e.Message, e.ErrorCode)
+                )
+            );
+            return;
+        }
+
+        _server = server;
+        _serverThread = new Thread(server.Run);
         _serverThread.Start();
     }
 
