@@ -60,6 +60,9 @@ vi.mock('../src/settings', () => ({
     settings: { aiPromptGeneratorEnabled: true },
 }));
 
+// NavTabs needs an installed router; its navigation is covered by NavTabs.test.ts.
+const globalMountOptions = { stubs: { NavTabs: true } };
+
 function flushMicrotasks(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -111,6 +114,7 @@ async function mountPanel(initialTarget?: BrowsedMethod, dedupeKey?: string) {
     vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce([]);
     const wrapper = mount(HotPatchView, {
         props: { initialTarget, dedupeKey },
+        global: globalMountOptions,
     });
     await flushMicrotasks();
     return wrapper;
@@ -989,7 +993,7 @@ describe('HotPatchView', () => {
             sourceAssemblyGeneration: 1,
         };
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce([activePatch]);
-        const wrapper = mount(HotPatchView);
+        const wrapper = mount(HotPatchView, { global: globalMountOptions });
         await flushMicrotasks();
 
         expect(wrapper.findAll('.active-patches-section li')).toHaveLength(1);
@@ -1027,7 +1031,7 @@ describe('HotPatchView', () => {
             sourceAssemblyGeneration: 1,
         };
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce([activePatch]);
-        const wrapper = mount(HotPatchView);
+        const wrapper = mount(HotPatchView, { global: globalMountOptions });
         await flushMicrotasks();
 
         await wrapper
@@ -1070,7 +1074,7 @@ describe('HotPatchView', () => {
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce(
             twoActivePatches(),
         );
-        const wrapper = mount(HotPatchView);
+        const wrapper = mount(HotPatchView, { global: globalMountOptions });
         await flushMicrotasks();
 
         const checkboxes = wrapper.findAll(
@@ -1099,7 +1103,7 @@ describe('HotPatchView', () => {
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce(
             twoActivePatches(),
         );
-        const wrapper = mount(HotPatchView);
+        const wrapper = mount(HotPatchView, { global: globalMountOptions });
         await flushMicrotasks();
 
         await wrapper
@@ -1127,7 +1131,7 @@ describe('HotPatchView', () => {
         vi.mocked(fetchActiveHotPatches).mockResolvedValueOnce(
             twoActivePatches(),
         );
-        const wrapper = mount(HotPatchView);
+        const wrapper = mount(HotPatchView, { global: globalMountOptions });
         await flushMicrotasks();
 
         const checkboxes = wrapper.findAll(
