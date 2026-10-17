@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-10-17
+
 ### Fixed
 
 - The game no longer crashes during startup on RimWorld 1.7 when DebugAssistance's web server port is already in use, for example by another running copy of RimWorld. The error explaining the problem now appears in the log once the game has finished loading.
@@ -86,7 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An Error Inspector for browsing captured errors, with inline decompilation of stack frames and applied Harmony patches.
 - A Hot Patch view for hot-loading assemblies with patches and applying them live, without restarting the game, as well as a button to scaffold a ready-to-build patch project for a given target method.
 
-[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/ilyvion/debug-assistance/compare/v0.4.0..v0.4.1
 [0.4.0]: https://github.com/ilyvion/debug-assistance/compare/v0.3.0..v0.4.0
 [0.3.0]: https://github.com/ilyvion/debug-assistance/compare/v0.2.0..v0.3.0
 [0.2.0]: https://github.com/ilyvion/debug-assistance/compare/v0.1.0..v0.2.0

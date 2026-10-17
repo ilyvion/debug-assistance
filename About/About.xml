@@ -14,7 +14,7 @@ An optional MCP server lets AI agents such as Claude Code do the same from outsi
         <li>1.6</li>
         <li>1.7</li>
     </supportedVersions>
-    <modVersion>0.4.0</modVersion>
+    <modVersion>0.4.1</modVersion>
     <modDependencies>
         <li>
             <packageId>brrainz.harmony</packageId>
