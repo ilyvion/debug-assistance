@@ -2,11 +2,6 @@
     <PropertyGroup>
         <RootNamespace>DebugAssistance</RootNamespace>
         <AssemblyName>DebugAssistance</AssemblyName>
-        <!--
-            DebugAssistance.Tests compiles against the ILRepack-merged output, whose internalized
-            dependencies (e.g. Newtonsoft.Json) a separate pre-merge reference assembly lacks.
-        -->
-        <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
     </PropertyGroup>
     <ItemGroup>
         <Publicize Include="Assembly-CSharp:Verse.GenFilePaths.FolderUnderSaveData" />
