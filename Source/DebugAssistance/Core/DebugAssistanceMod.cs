@@ -44,7 +44,7 @@ internal partial class DebugAssistanceMod
 
     partial void Construct()
     {
-        new Harmony(PackageId).PatchAll(Assembly.GetExecutingAssembly());
+        _ = PatchAll();
         StackTraceCapturePatch.Initialize(RawCaptureRingBuffer);
         LogCaptureHook.Initialize(CaptureStore, RawCaptureRingBuffer);
         LogMessageEnqueueCapturePatch.Initialize(CaptureStore, RawCaptureRingBuffer, RecentLog);
