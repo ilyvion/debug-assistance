@@ -60,7 +60,7 @@ internal static class DebugWindowsOpenerPatch
 
         if (row.ButtonIcon(Icons.Inspector, tooltip) && settings.ServerEnabled)
         {
-            Application.OpenURL($"http://localhost:{settings.Port}");
+            Application.OpenURL($"http://localhost:{settings.Port.Value}");
         }
     }
 }

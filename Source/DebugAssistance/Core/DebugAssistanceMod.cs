@@ -53,7 +53,7 @@ internal partial class DebugAssistanceMod
         WebServer = new DebugAssistanceWebServer(Content);
         if (Settings.ServerEnabled)
         {
-            WebServer.Start(Settings.Port, Settings.AllowExternalConnections);
+            WebServer.Start(Settings.Port.Value, Settings.AllowExternalConnections);
         }
 
         CustomFontManager.EnableFeature();

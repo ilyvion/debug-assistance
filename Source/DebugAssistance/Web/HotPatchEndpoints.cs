@@ -318,7 +318,7 @@ internal static class HotPatchEndpoints
         var cacheKey = BuildSearchCacheKey(path, filter, compatibleWith, scope);
         var methods = MethodSearchCache.TryGet(
             cacheKey,
-            DebugAssistanceMod.Settings.SearchCacheTtlSeconds
+            DebugAssistanceMod.Settings.SearchCacheTtlSeconds.Value
         );
         if (methods is null)
         {
@@ -330,8 +330,8 @@ internal static class HotPatchEndpoints
             MethodSearchCache.Set(
                 cacheKey,
                 methods,
-                DebugAssistanceMod.Settings.SearchCacheTtlSeconds,
-                DebugAssistanceMod.Settings.SearchCacheMaxEntries
+                DebugAssistanceMod.Settings.SearchCacheTtlSeconds.Value,
+                DebugAssistanceMod.Settings.SearchCacheMaxEntries.Value
             );
         }
 

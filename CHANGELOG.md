@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > [!IMPORTANT]  
 > This release requires an update to ilyvion's Laboratory!
 
+### Fixed
+
+- The number fields in the mod settings (port, captured entries, probe invocations and search cache limits) now show your saved values after restarting RimWorld instead of the defaults.
+
 ## [0.4.1] - 2026-10-17
 
 ### Fixed

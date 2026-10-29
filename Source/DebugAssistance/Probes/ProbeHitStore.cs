@@ -10,7 +10,7 @@ internal sealed class ProbeHitStore(Func<int>? maxCapturedEntries = null)
     private readonly List<CapturedProbeHit> _entries = [];
     private readonly Dictionary<string, CapturedProbeHit> _byKey = [];
     private readonly Func<int> _maxCapturedEntries =
-        maxCapturedEntries ?? (() => DebugAssistanceMod.Settings.MaxCapturedEntries);
+        maxCapturedEntries ?? (() => DebugAssistanceMod.Settings.MaxCapturedEntries.Value);
 
     // Increments the existing entry's count/last-seen on a dedupe-key match, otherwise inserts
     // `candidate` as a new entry (evicting the oldest entries once over the cap). Returns

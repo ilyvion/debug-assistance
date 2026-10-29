@@ -58,7 +58,7 @@ internal static class ScaffoldEndpoints
             extraFiles[AgentInstructionsTemplate.FileName] = AgentInstructionsTemplate.Build(
                 projectName,
                 ProjectScaffolder.ExpectedAssemblyPath(projectDirectory, projectName),
-                DebugAssistanceMod.Settings.Port,
+                DebugAssistanceMod.Settings.Port.Value,
                 hasDebugTask: debugTask is not null,
                 FlatpakSandbox.IsCurrent,
                 FlatpakSandbox.HostTmpPath

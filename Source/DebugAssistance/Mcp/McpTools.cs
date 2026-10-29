@@ -62,7 +62,7 @@ internal static class McpTools
                     () => handler(args),
                     FlatpakSandbox.TmpNote(
                         FlatpakSandbox.HostTmpPath,
-                        DebugAssistanceMod.Settings.Port
+                        DebugAssistanceMod.Settings.Port.Value
                     )
                 )
                 : handler(args);

@@ -6,7 +6,7 @@ internal sealed class CaptureStore(Func<int>? maxCapturedEntries = null)
     private readonly List<CapturedError> _entries = [];
     private readonly Dictionary<string, CapturedError> _byKey = [];
     private readonly Func<int> _maxCapturedEntries =
-        maxCapturedEntries ?? (() => DebugAssistanceMod.Settings.MaxCapturedEntries);
+        maxCapturedEntries ?? (() => DebugAssistanceMod.Settings.MaxCapturedEntries.Value);
 
     // Increments the existing entry's count/last-seen on a dedupe-key match, otherwise inserts
     // `candidate` as a new entry (evicting the oldest entries once over the cap). Returns

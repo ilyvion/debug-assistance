@@ -46,7 +46,8 @@ internal sealed class ProbeManager
     {
         _harmony = new Harmony(harmonyId);
         _hitStore = hitStore;
-        _maxInvocations = maxInvocations ?? (() => DebugAssistanceMod.Settings.ProbeMaxInvocations);
+        _maxInvocations =
+            maxInvocations ?? (() => DebugAssistanceMod.Settings.ProbeMaxInvocations.Value);
     }
 
     internal IReadOnlyList<ProbeDefinition> ActiveProbes

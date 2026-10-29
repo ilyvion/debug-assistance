@@ -1,3 +1,5 @@
+using ilyvion.Laboratory.UI;
+
 namespace DebugAssistance;
 
 [HotSwappable]
@@ -6,38 +8,33 @@ internal class Settings : ModSettings
     internal const int DefaultPort = 3294;
 
     public bool ServerEnabled = true;
-    public int Port = DefaultPort;
+    public readonly NumericField<int> Port = new(DefaultPort);
     public bool AiPromptGeneratorEnabled;
     public bool AllowExternalConnections;
     public bool McpServerEnabled;
-    public int MaxCapturedEntries = Constants.DefaultMaxCapturedEntries;
+    public readonly NumericField<int> MaxCapturedEntries = new(Constants.DefaultMaxCapturedEntries);
     public bool ErrorCaptureEnabled = true;
     public bool IgnoreUnityOnlyErrors = true;
-    public long ProbeMaxInvocations = Constants.DefaultProbeMaxInvocations;
-    public int SearchCacheTtlSeconds = Constants.DefaultSearchCacheTtlSeconds;
-    public int SearchCacheMaxEntries = Constants.DefaultSearchCacheMaxEntries;
-
-    private static string _portBuffer = DefaultPort.ToString(CultureInfo.InvariantCulture);
-    private static string _maxCapturedEntriesBuffer = Constants.DefaultMaxCapturedEntries.ToString(
-        CultureInfo.InvariantCulture
+    public readonly NumericField<long> ProbeMaxInvocations = new(
+        Constants.DefaultProbeMaxInvocations
     );
-    private static string _probeMaxInvocationsBuffer =
-        Constants.DefaultProbeMaxInvocations.ToString(CultureInfo.InvariantCulture);
-    private static string _searchCacheTtlSecondsBuffer =
-        Constants.DefaultSearchCacheTtlSeconds.ToString(CultureInfo.InvariantCulture);
-    private static string _searchCacheMaxEntriesBuffer =
-        Constants.DefaultSearchCacheMaxEntries.ToString(CultureInfo.InvariantCulture);
+    public readonly NumericField<int> SearchCacheTtlSeconds = new(
+        Constants.DefaultSearchCacheTtlSeconds
+    );
+    public readonly NumericField<int> SearchCacheMaxEntries = new(
+        Constants.DefaultSearchCacheMaxEntries
+    );
 
     public override void ExposeData()
     {
         base.ExposeData();
         Scribe_Values.Look(ref ServerEnabled, "serverEnabled", true);
-        Scribe_Values.Look(ref Port, "port", DefaultPort);
+        Scribe_Values.Look(ref Port.Value, "port", DefaultPort);
         Scribe_Values.Look(ref AiPromptGeneratorEnabled, "aiPromptGeneratorEnabled", false);
         Scribe_Values.Look(ref AllowExternalConnections, "allowExternalConnections", false);
         Scribe_Values.Look(ref McpServerEnabled, "mcpServerEnabled", false);
         Scribe_Values.Look(
-            ref MaxCapturedEntries,
+            ref MaxCapturedEntries.Value,
             "maxCapturedEntries",
             Constants.DefaultMaxCapturedEntries
         );
@@ -45,17 +42,17 @@ internal class Settings : ModSettings
         Scribe_Values.Look(ref ErrorCaptureEnabled, "exceptionCaptureEnabled", true);
         Scribe_Values.Look(ref IgnoreUnityOnlyErrors, "ignoreUnityOnlyErrors", true);
         Scribe_Values.Look(
-            ref ProbeMaxInvocations,
+            ref ProbeMaxInvocations.Value,
             "probeMaxInvocations",
             Constants.DefaultProbeMaxInvocations
         );
         Scribe_Values.Look(
-            ref SearchCacheTtlSeconds,
+            ref SearchCacheTtlSeconds.Value,
             "searchCacheTtlSeconds",
             Constants.DefaultSearchCacheTtlSeconds
         );
         Scribe_Values.Look(
-            ref SearchCacheMaxEntries,
+            ref SearchCacheMaxEntries.Value,
             "searchCacheMaxEntries",
             Constants.DefaultSearchCacheMaxEntries
         );
@@ -80,7 +77,7 @@ internal class Settings : ModSettings
             if (serverEnabled)
             {
                 DebugAssistanceMod.WebServer.Start(
-                    settings.Port,
+                    settings.Port.Value,
                     settings.AllowExternalConnections
                 );
             }
@@ -90,10 +87,9 @@ internal class Settings : ModSettings
             }
         }
 
-        listing.TextFieldNumericLabeled(
+        settings.Port.DrawLabeled(
+            listing,
             "DebugAssistance.Settings.Port".Translate(),
-            ref settings.Port,
-            ref _portBuffer,
             0,
             ushort.MaxValue
         );
@@ -102,7 +98,7 @@ internal class Settings : ModSettings
         {
             settings.Write();
             DebugAssistanceMod.WebServer.ChangePort(
-                settings.Port,
+                settings.Port.Value,
                 settings.AllowExternalConnections
             );
         }
@@ -122,7 +118,7 @@ internal class Settings : ModSettings
             if (settings.ServerEnabled)
             {
                 DebugAssistanceMod.WebServer.ChangePort(
-                    settings.Port,
+                    settings.Port.Value,
                     settings.AllowExternalConnections
                 );
             }
@@ -133,7 +129,7 @@ internal class Settings : ModSettings
         listing.CheckboxLabeled(
             "DebugAssistance.Settings.McpServerEnabled".Translate(),
             ref settings.McpServerEnabled,
-            "DebugAssistance.Settings.McpServerEnabledTooltip".Translate(settings.Port)
+            "DebugAssistance.Settings.McpServerEnabledTooltip".Translate(settings.Port.Value)
         );
 
         listing.Gap();
@@ -162,38 +158,34 @@ internal class Settings : ModSettings
 
         listing.Gap();
 
-        listing.TextFieldNumericLabeled(
+        settings.MaxCapturedEntries.DrawLabeled(
+            listing,
             "DebugAssistance.Settings.MaxCapturedEntries".Translate(),
-            ref settings.MaxCapturedEntries,
-            ref _maxCapturedEntriesBuffer,
             1,
             1_000_000
         );
 
         listing.Gap();
 
-        listing.TextFieldNumericLabeled(
+        settings.ProbeMaxInvocations.DrawLabeled(
+            listing,
             "DebugAssistance.Settings.ProbeMaxInvocations".Translate(),
-            ref settings.ProbeMaxInvocations,
-            ref _probeMaxInvocationsBuffer,
             1,
             10_000_000
         );
 
         listing.Gap();
 
-        listing.TextFieldNumericLabeled(
+        settings.SearchCacheTtlSeconds.DrawLabeled(
+            listing,
             "DebugAssistance.Settings.SearchCacheTtlSeconds".Translate(),
-            ref settings.SearchCacheTtlSeconds,
-            ref _searchCacheTtlSecondsBuffer,
             1,
             3600
         );
 
-        listing.TextFieldNumericLabeled(
+        settings.SearchCacheMaxEntries.DrawLabeled(
+            listing,
             "DebugAssistance.Settings.SearchCacheMaxEntries".Translate(),
-            ref settings.SearchCacheMaxEntries,
-            ref _searchCacheMaxEntriesBuffer,
             1,
             1000
         );
