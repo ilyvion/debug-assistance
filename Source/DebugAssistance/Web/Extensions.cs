@@ -6,9 +6,8 @@ using Newtonsoft.Json.Serialization;
 
 namespace DebugAssistance.Web;
 
-// HttpListenerResponse byte-writing and URL path-splitting helpers, plus the JSON read/write
-// helpers every route DTO goes through, so the wire format (camelCase property names) lives in
-// one place instead of being repeated per DTO.
+// The JSON read/write helpers every route DTO goes through, so the wire format (camelCase property
+// names) lives in one place instead of being repeated per DTO.
 internal static class DebugAssistanceServerExtensions
 {
     // ProcessDictionaryKeys defaults to true on this resolver, which would also camelCase the keys
@@ -28,31 +27,6 @@ internal static class DebugAssistanceServerExtensions
         ContractResolver = JsonSettings.ContractResolver,
         NullValueHandling = NullValueHandling.Ignore,
     };
-
-    internal static void WriteBytes(this HttpListenerResponse resp, byte[] data)
-    {
-        resp.ContentLength64 = data.LongLength;
-        resp.OutputStream.Write(data, 0, data.Length);
-    }
-
-    internal static void WriteFile(this HttpListenerResponse resp, string path, byte[] data)
-    {
-        resp.ContentType = Path.GetExtension(path).ToUpperInvariant() switch
-        {
-            ".HTML" => "text/html",
-            ".CSS" => "text/css",
-            ".JS" => "application/javascript",
-            ".JSON" => "application/json",
-            ".SVG" => "image/svg+xml",
-            ".PNG" => "image/png",
-            ".JPG" or ".JPEG" => "image/jpeg",
-            ".GIF" => "image/gif",
-            ".ICO" => "image/x-icon",
-            ".TXT" => "text/plain",
-            _ => "application/octet-stream",
-        };
-        resp.WriteBytes(data);
-    }
 
     // Split out from WriteJson so the wire format itself (property casing vs. dictionary-key
     // casing) can be unit-tested without a real HttpListenerResponse to write bytes into.
@@ -85,9 +59,6 @@ internal static class DebugAssistanceServerExtensions
         resp.WriteJson(new ErrorDto { Error = error });
         return false;
     }
-
-    internal static string[] PathParts(this Uri url) =>
-        url.AbsolutePath.Split(['/'], StringSplitOptions.RemoveEmptyEntries);
 
     // Returns default(T) (null for any reference-typed request DTO) for an empty body, since a few
     // routes (e.g. DELETE) never send one.

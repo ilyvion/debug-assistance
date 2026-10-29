@@ -2,6 +2,7 @@ using System.Net;
 using DebugAssistance.Capture;
 using DebugAssistance.Mcp;
 using DebugAssistance.Web.Dtos;
+using ilyvion.Laboratory.Extensions;
 
 namespace DebugAssistance.Web;
 

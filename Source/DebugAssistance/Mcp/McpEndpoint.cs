@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using DebugAssistance.Web;
+using ilyvion.Laboratory.Extensions;
 
 namespace DebugAssistance.Mcp;
 
