@@ -28,38 +28,22 @@ internal static class ProbeFileIO
         }
 
         var list = hits.ToList();
-        Scribe.saver.InitSaving(FilePathFor(fileName), RootNodeName);
-        try
-        {
-            ScribeMetaHeaderUtility.WriteMetaHeader();
-            Scribe_Collections.Look(ref list, "probeHits", LookMode.Deep);
-        }
-        finally
-        {
-            Scribe.saver.FinalizeSaving();
-        }
+        ScribeFileUtility.Save(
+            FilePathFor(fileName),
+            RootNodeName,
+            () => Scribe_Collections.Look(ref list, "probeHits", LookMode.Deep)
+        );
     }
 
     // Callers decide merge vs replace (ProbeHitStore.Merge / .Replace), mirroring
     // CaptureFileIO.Load.
     internal static List<CapturedProbeHit> Load(string path)
     {
-        Scribe.loader.InitLoading(path);
         List<CapturedProbeHit> loaded = [];
-        try
-        {
-            ScribeMetaHeaderUtility.LoadGameDataHeader(
-                ScribeMetaHeaderUtility.ScribeHeaderMode.None,
-                logVersionConflictWarning: true
-            );
-            Scribe_Collections.Look(ref loaded, "probeHits", LookMode.Deep);
-            Scribe.loader.FinalizeLoading();
-        }
-        catch
-        {
-            Scribe.ForceStop();
-            throw;
-        }
+        ScribeFileUtility.Load(
+            path,
+            () => Scribe_Collections.Look(ref loaded, "probeHits", LookMode.Deep)
+        );
 
         return loaded ?? [];
     }

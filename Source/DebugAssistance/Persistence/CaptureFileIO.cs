@@ -33,39 +33,23 @@ internal static class CaptureFileIO
         }
 
         var list = errors.ToList();
-        Scribe.saver.InitSaving(FilePathFor(fileName), RootNodeName);
-        try
-        {
-            ScribeMetaHeaderUtility.WriteMetaHeader();
+        ScribeFileUtility.Save(
+            FilePathFor(fileName),
+            RootNodeName,
             // Scribe tag kept as "exceptions" so existing .dax capture files still load.
-            Scribe_Collections.Look(ref list, "exceptions", LookMode.Deep);
-        }
-        finally
-        {
-            Scribe.saver.FinalizeSaving();
-        }
+            () => Scribe_Collections.Look(ref list, "exceptions", LookMode.Deep)
+        );
     }
 
     // Reads the full set back out of `path`. Callers decide merge vs replace (CaptureStore.Merge
     // / .Replace) and, in the UI, whether to gate this behind a mod-mismatch confirmation.
     internal static List<CapturedError> Load(string path)
     {
-        Scribe.loader.InitLoading(path);
         List<CapturedError> loaded = [];
-        try
-        {
-            ScribeMetaHeaderUtility.LoadGameDataHeader(
-                ScribeMetaHeaderUtility.ScribeHeaderMode.None,
-                logVersionConflictWarning: true
-            );
-            Scribe_Collections.Look(ref loaded, "exceptions", LookMode.Deep);
-            Scribe.loader.FinalizeLoading();
-        }
-        catch
-        {
-            Scribe.ForceStop();
-            throw;
-        }
+        ScribeFileUtility.Load(
+            path,
+            () => Scribe_Collections.Look(ref loaded, "exceptions", LookMode.Deep)
+        );
 
         return loaded ?? [];
     }
