@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The number fields in the mod settings (port, captured entries, probe invocations and search cache limits) now show your saved values after restarting RimWorld instead of the defaults.
 - Patch projects generated on RimWorld 1.7 now target RimWorld 1.7, .NET 10 and Harmony 3 instead of RimWorld 1.6, .NET Framework 4.8.1 and Harmony 2. Projects you've already generated aren't changed; generate a new one to get the right setup.
 - The convenience patches that log something, such as 'Print all arguments' and 'Print return value', no longer make the patched method throw when a value can't be turned into text. The log shows which type failed and with what exception in place of that value.
+- A probe that stops itself, either at its invocation limit or because it failed, no longer makes the probed method throw when the probe can't be removed from it, for example because another mod's patch on the same method no longer works. The log shows why the probe couldn't be removed, and also the original problem if the probe failed.
 
 ## [0.4.1] - 2026-10-17
 

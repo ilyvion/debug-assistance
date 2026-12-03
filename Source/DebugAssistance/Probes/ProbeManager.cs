@@ -144,10 +144,12 @@ internal sealed class ProbeManager
             // original; this call finishes running whatever body it's already inside of), so a
             // handful of calls racing past the cap concurrently just fall through to this same
             // early return rather than each trying to unpatch again.
-            if (newTotal == probe.MaxInvocations)
+            if (
+                newTotal == probe.MaxInvocations
+                && probe.TryDeactivate(ProbeCapReason.InvocationCapReached)
+            )
             {
-                probe.OwningHarmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);
-                probe.Deactivate(ProbeCapReason.InvocationCapReached);
+                UnpatchDuringProbedCall(probe);
             }
             return;
         }
@@ -162,14 +164,31 @@ internal sealed class ProbeManager
         {
             if (probe.TryDeactivate(ProbeCapReason.Failed))
             {
-                probe.OwningHarmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);
                 Log.Error(
                     $"[DebugAssistance] The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
                 );
+                UnpatchDuringProbedCall(probe);
             }
         }
     }
 #pragma warning restore IDE0051
+
+    // Unpatching makes Harmony rebuild the target with its remaining patches, which throws if one
+    // of them no longer applies. The exception must not reach the probed method. The probe must
+    // already be deactivated, so that a prefix left in place does nothing.
+    private static void UnpatchDuringProbedCall(ProbeDefinition probe)
+    {
+        try
+        {
+            probe.OwningHarmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(
+                $"[DebugAssistance] Removing the stopped probe on {probe.TargetDisplayName} failed: {ex}"
+            );
+        }
+    }
 
     // The cheap fast path: a hash built purely from each live frame's MethodBase, with no string
     // formatting or PDB/file lookups — cheap enough to run on every invocation of a potentially hot

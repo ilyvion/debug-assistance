@@ -196,4 +196,118 @@ internal sealed class ProbeManagerTests
 
         _ = manager.RemoveProbe(probe.Id);
     }
+
+    private static bool failRebuilding;
+
+    private static IEnumerable<CodeInstruction> FailingRebuildTranspiler(
+        IEnumerable<CodeInstruction> instructions
+    ) =>
+        failRebuilding ? throw new InvalidOperationException("test rebuild failure") : instructions;
+
+    // Harmony reruns every transpiler on a method when removing a patch from it, so one that has
+    // started throwing makes Unpatch throw.
+    private static void WithFailingUnpatch(
+        MethodInfo target,
+        ProbeHitStore hitStore,
+        long maxInvocations,
+        Action<ProbeDefinition> action
+    )
+    {
+        const string ProbeHarmonyId = "test.debugassistance.probemanagertests.failingunpatch";
+        const string OtherHarmonyId = ProbeHarmonyId + ".other";
+        var otherHarmony = new Harmony(OtherHarmonyId);
+        var manager = new ProbeManager(hitStore, ProbeHarmonyId, () => maxInvocations);
+
+        try
+        {
+            _ = otherHarmony.Patch(
+                target,
+                transpiler: new HarmonyMethod(
+                    AccessTools.Method(typeof(ProbeManagerTests), nameof(FailingRebuildTranspiler))
+                )
+            );
+            var (probe, error) = manager.AddProbe(target);
+            Expect.IsTrue(error is null, error);
+
+            failRebuilding = true;
+            action(probe!);
+        }
+        finally
+        {
+            failRebuilding = false;
+            otherHarmony.UnpatchAll(OtherHarmonyId);
+            otherHarmony.UnpatchAll(ProbeHarmonyId);
+            foreach (var probe in manager.ActiveProbes)
+            {
+                _ = manager.RemoveProbe(probe.Id);
+            }
+        }
+    }
+
+    private static void ExpectLogged(string text) =>
+        Expect.IsTrue(
+            Log.Messages.Any(message => message.text.Contains(text, StringComparison.Ordinal)),
+            $"Expected a log message containing: {text}"
+        );
+
+    private static int capUnpatchTargetCalls;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CapUnpatchTarget() => capUnpatchTargetCalls++;
+
+    [Test]
+    [ErrorsAllowed("Removing the stopped probe on .* failed")]
+    public static void AFailureToUnpatchAtTheInvocationCapStopsTheProbeWithoutBreakingTheProbedMethod() =>
+        WithFailingUnpatch(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(CapUnpatchTarget)),
+            new ProbeHitStore(() => 500),
+            maxInvocations: 2,
+            probe =>
+            {
+                capUnpatchTargetCalls = 0;
+
+                CapUnpatchTarget();
+                CapUnpatchTarget();
+                CapUnpatchTarget();
+
+                Expect.AreEqual(3, capUnpatchTargetCalls);
+                Expect.IsFalse(probe.IsActive);
+                Expect.AreEqual(ProbeCapReason.InvocationCapReached, probe.CapReason);
+                Expect.AreEqual(2L, probe.TotalInvocationCount);
+                ExpectLogged($"Removing the stopped probe on {probe.TargetDisplayName} failed: ");
+            }
+        );
+
+    private static int failedUnpatchTargetCalls;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void FailedUnpatchTarget() => failedUnpatchTargetCalls++;
+
+    [Test]
+    [ErrorsAllowed(
+        "The probe on .* failed and was stopped",
+        "Removing the stopped probe on .* failed"
+    )]
+    public static void AFailureToUnpatchAFailedProbeLogsBothFailuresWithoutBreakingTheProbedMethod() =>
+        WithFailingUnpatch(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(FailedUnpatchTarget)),
+            new ProbeHitStore(() => throw new InvalidOperationException("test failure")),
+            maxInvocations: 1000,
+            probe =>
+            {
+                failedUnpatchTargetCalls = 0;
+
+                FailedUnpatchTarget();
+                FailedUnpatchTarget();
+
+                Expect.AreEqual(2, failedUnpatchTargetCalls);
+                Expect.IsFalse(probe.IsActive);
+                Expect.AreEqual(ProbeCapReason.Failed, probe.CapReason);
+                Expect.AreEqual(1L, probe.TotalInvocationCount);
+                ExpectLogged(
+                    $"The probe on {probe.TargetDisplayName} failed and was stopped: System.InvalidOperationException: test failure"
+                );
+                ExpectLogged($"Removing the stopped probe on {probe.TargetDisplayName} failed: ");
+            }
+        );
 }
