@@ -7,6 +7,16 @@ namespace DebugAssistance.Tests.HotPatch;
 [TestFixture(TestType.MainMenu)]
 internal sealed class ProjectScaffolderTests
 {
+#if v1_7_OR_GREATER
+    private const string ExpectedTargetFramework = "net10.0";
+    private const string ExpectedRimWorldRefVersion = "1.7.*-*";
+    private const string ExpectedHarmonyVersion = "3.0.*-*";
+#else
+    private const string ExpectedTargetFramework = "net481";
+    private const string ExpectedRimWorldRefVersion = "1.6.*";
+    private const string ExpectedHarmonyVersion = "2.4.2";
+#endif
+
     private sealed class SignatureFixtureMethods
     {
         public static void StaticVoidNoParams() { }
@@ -121,7 +131,7 @@ internal sealed class ProjectScaffolderTests
         var result = ProjectScaffolder.Scaffold(dir, "MyPatch", null, null);
 
         Expect.AreEqual(
-            Path.Combine(dir, "MyPatch", "bin", "Debug", "net481", "MyPatch.dll"),
+            Path.Combine(dir, "MyPatch", "bin", "Debug", ExpectedTargetFramework, "MyPatch.dll"),
             result.ExpectedAssemblyPath
         );
     }
@@ -152,7 +162,7 @@ internal sealed class ProjectScaffolderTests
     }
 
     [Test]
-    public static void ScaffoldedCsprojReferencesEveryRequiredPackageAtItsPinnedVersion()
+    public static void ScaffoldedCsprojTargetsTheRunningRimWorldVersion()
     {
         var dir = UniqueFixtureDirectory();
 
@@ -160,17 +170,20 @@ internal sealed class ProjectScaffolderTests
 
         var csproj = File.ReadAllText(Path.Combine(dir, "MyPatch", "MyPatch.csproj"));
         Expect.IsTrue(
-            csproj.Contains("<TargetFramework>net481</TargetFramework>", StringComparison.Ordinal)
-        );
-        Expect.IsTrue(
             csproj.Contains(
-                "<PackageReference Include=\"Krafs.Rimworld.Ref\" Version=\"1.6.*\">",
+                $"<TargetFramework>{ExpectedTargetFramework}</TargetFramework>",
                 StringComparison.Ordinal
             )
         );
         Expect.IsTrue(
             csproj.Contains(
-                "<PackageReference Include=\"Lib.Harmony\" Version=\"2.4.2\">",
+                $"<PackageReference Include=\"Krafs.Rimworld.Ref\" Version=\"{ExpectedRimWorldRefVersion}\">",
+                StringComparison.Ordinal
+            )
+        );
+        Expect.IsTrue(
+            csproj.Contains(
+                $"<PackageReference Include=\"Lib.Harmony\" Version=\"{ExpectedHarmonyVersion}\">",
                 StringComparison.Ordinal
             )
         );
@@ -180,12 +193,16 @@ internal sealed class ProjectScaffolderTests
                 StringComparison.Ordinal
             )
         );
+#if v1_7_OR_GREATER
+        Expect.IsFalse(csproj.Contains("PolySharp", StringComparison.Ordinal));
+#else
         Expect.IsTrue(
             csproj.Contains(
                 "<PackageReference Include=\"PolySharp\" Version=\"1.14.1\">",
                 StringComparison.Ordinal
             )
         );
+#endif
         Expect.IsTrue(
             csproj.Contains("<ExcludeAssets>runtime</ExcludeAssets>", StringComparison.Ordinal)
         );

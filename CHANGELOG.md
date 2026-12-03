@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The number fields in the mod settings (port, captured entries, probe invocations and search cache limits) now show your saved values after restarting RimWorld instead of the defaults.
+- Patch projects generated on RimWorld 1.7 now target RimWorld 1.7, .NET 10 and Harmony 3 instead of RimWorld 1.6, .NET Framework 4.8.1 and Harmony 2. Projects you've already generated aren't changed; generate a new one to get the right setup.
 
 ## [0.4.1] - 2026-10-17
 

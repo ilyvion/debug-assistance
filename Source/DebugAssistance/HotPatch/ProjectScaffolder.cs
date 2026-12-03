@@ -14,8 +14,8 @@ internal sealed record ScaffoldResult(
 // have to hand-assemble a .csproj before writing an on-the-fly patch. This project must never
 // reference rimworld-utils, Directory.Build.props, globalusings.cs, or any other file from
 // ilyvion's repo family -- a third-party player's machine has none of that checked out -- so
-// every reference below is a plain public NuGet package, pinned to the same version this repo's
-//  own Common.props uses, baked in as literal constants rather than read from that file at runtime.
+// every reference below is a plain public NuGet package, with the same version this repo's own
+// Common.props uses for the running RimWorld version, baked in as literal constants.
 internal static class ProjectScaffolder
 {
     internal const string DefaultProjectName = "DebugAssistancePatch";
@@ -23,11 +23,19 @@ internal static class ProjectScaffolder
     // GenText.IsValidFilename rejects any name longer than this.
     private const int MaxProjectNameLength = 40;
 
+#if v1_7_OR_GREATER
+    private const string TargetFramework = "net10.0";
+
+    // "-*" includes prereleases.
+    private const string RimWorldRefVersion = "1.7.*-*";
+    private const string HarmonyVersion = "3.0.*-*";
+#else
     private const string TargetFramework = "net481";
     private const string RimWorldRefVersion = "1.6.*";
     private const string HarmonyVersion = "2.4.2";
-    private const string PublicizerVersion = "2.2.1";
     private const string PolySharpVersion = "1.14.1";
+#endif
+    private const string PublicizerVersion = "2.2.1";
 
     private static readonly Regex InvalidIdentifierCharsRegex = new(
         @"[^A-Za-z0-9_]+",
@@ -164,10 +172,12 @@ internal static class ProjectScaffolder
             "            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>",
             "            <PrivateAssets>all</PrivateAssets>",
             "        </PackageReference>",
+#if !v1_7_OR_GREATER
             $"        <PackageReference Include=\"PolySharp\" Version=\"{PolySharpVersion}\">",
             "            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>",
             "            <PrivateAssets>all</PrivateAssets>",
             "        </PackageReference>",
+#endif
             "    </ItemGroup>",
         ];
 
