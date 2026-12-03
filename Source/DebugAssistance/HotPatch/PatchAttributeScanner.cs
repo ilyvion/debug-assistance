@@ -33,8 +33,8 @@ internal static class PatchAttributeScanner
             }
             catch (Exception ex)
             {
-                Log.Warning(
-                    $"[DebugAssistance] Skipping {type.FullName} while scanning for Harmony patches, its patches could not be resolved: {ex}"
+                DebugAssistanceMod.Instance.LogWarning(
+                    $"Skipping {type.FullName} while scanning for Harmony patches, its patches could not be resolved: {ex}"
                 );
             }
         }

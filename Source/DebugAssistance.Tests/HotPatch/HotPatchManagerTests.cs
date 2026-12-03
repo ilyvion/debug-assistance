@@ -109,7 +109,9 @@ internal sealed class HotPatchManagerTests
 #pragma warning restore IDE0051
 
     [Test]
-    [ErrorsAllowed("Applying an on-the-fly Postfix patch failed: .*WrongSignaturePostfix")]
+    [ErrorsAllowed(
+        @"^\[Debug Assistance\] Applying an on-the-fly Postfix patch failed: .*WrongSignaturePostfix"
+    )]
     public static void ApplyingAWrongSignaturePatchMethodReturnsAnErrorInsteadOfThrowing()
     {
         var manager = new HotPatchManager("test.debugassistance.hotpatchmanagertests.badsig");

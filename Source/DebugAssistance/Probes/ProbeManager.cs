@@ -87,7 +87,7 @@ internal sealed class ProbeManager
         }
         catch (Exception ex)
         {
-            Log.Error($"[DebugAssistance] Adding a probe failed: {ex}");
+            DebugAssistanceMod.Instance.LogError($"Adding a probe failed: {ex}");
             return (null, ex.Message);
         }
 
@@ -164,8 +164,8 @@ internal sealed class ProbeManager
         {
             if (probe.TryDeactivate(ProbeCapReason.Failed))
             {
-                Log.Error(
-                    $"[DebugAssistance] The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
+                DebugAssistanceMod.Instance.LogError(
+                    $"The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
                 );
                 UnpatchDuringProbedCall(probe);
             }
@@ -184,8 +184,8 @@ internal sealed class ProbeManager
         }
         catch (Exception ex)
         {
-            Log.Error(
-                $"[DebugAssistance] Removing the stopped probe on {probe.TargetDisplayName} failed: {ex}"
+            DebugAssistanceMod.Instance.LogError(
+                $"Removing the stopped probe on {probe.TargetDisplayName} failed: {ex}"
             );
         }
     }

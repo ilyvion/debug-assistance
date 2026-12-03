@@ -171,7 +171,7 @@ internal sealed class ProbeManagerTests
     private static void FailingRecordTarget() { }
 
     [Test]
-    [ErrorsAllowed("The probe on .* failed and was stopped")]
+    [ErrorsAllowed(@"^\[Debug Assistance\] The probe on .* failed and was stopped")]
     public static void AFailureWhileRecordingAHitStopsTheProbeWithoutBreakingTheProbedMethod()
     {
         var manager = new ProbeManager(
@@ -195,6 +195,31 @@ internal sealed class ProbeManagerTests
         Expect.AreEqual(1L, probe.TotalInvocationCount);
 
         _ = manager.RemoveProbe(probe.Id);
+    }
+
+    private abstract class AbstractTargets
+    {
+        public abstract void Unpatchable();
+    }
+
+    [Test]
+    [ErrorsAllowed(@"^\[Debug Assistance\] Adding a probe failed: ")]
+    public static void AddingAProbeToAnUnpatchableMethodLogsAndReturnsTheError()
+    {
+        var manager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            "test.debugassistance.probemanagertests.unpatchable",
+            maxInvocations: () => 1000
+        );
+
+        var (probe, error) = manager.AddProbe(
+            AccessTools.Method(typeof(AbstractTargets), nameof(AbstractTargets.Unpatchable))
+        );
+
+        Expect.IsTrue(probe is null);
+        Expect.IsFalse(string.IsNullOrEmpty(error));
+        Expect.IsEmpty(manager.ActiveProbes);
+        ExpectLogged("[Debug Assistance] Adding a probe failed: ");
     }
 
     private static bool failRebuilding;
@@ -256,7 +281,7 @@ internal sealed class ProbeManagerTests
     private static void CapUnpatchTarget() => capUnpatchTargetCalls++;
 
     [Test]
-    [ErrorsAllowed("Removing the stopped probe on .* failed")]
+    [ErrorsAllowed(@"^\[Debug Assistance\] Removing the stopped probe on .* failed")]
     public static void AFailureToUnpatchAtTheInvocationCapStopsTheProbeWithoutBreakingTheProbedMethod() =>
         WithFailingUnpatch(
             AccessTools.Method(typeof(ProbeManagerTests), nameof(CapUnpatchTarget)),
@@ -285,8 +310,8 @@ internal sealed class ProbeManagerTests
 
     [Test]
     [ErrorsAllowed(
-        "The probe on .* failed and was stopped",
-        "Removing the stopped probe on .* failed"
+        @"^\[Debug Assistance\] The probe on .* failed and was stopped",
+        @"^\[Debug Assistance\] Removing the stopped probe on .* failed"
     )]
     public static void AFailureToUnpatchAFailedProbeLogsBothFailuresWithoutBreakingTheProbedMethod() =>
         WithFailingUnpatch(

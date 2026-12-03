@@ -21,7 +21,7 @@ internal static class MainThreadQueue
             }
             catch (Exception ex)
             {
-                Log.Error($"[DebugAssistance] A queued main-thread action failed: {ex}");
+                DebugAssistanceMod.Instance.LogError($"A queued main-thread action failed: {ex}");
             }
         }
     }

@@ -150,6 +150,31 @@ internal sealed class AssemblyWatcherTests
     }
 
     [Test]
+    [ErrorsAllowed(
+        @"^\[Debug Assistance\] Automatically reloading /fixture/AssemblyWatcherTests\.dll failed: "
+    )]
+    public static void AnUnexpectedReloadFailureIsLoggedAndRecorded()
+    {
+        using var harness = new Harness
+        {
+            Current = Rebuilt,
+            FailWith = new InvalidOperationException("test reload failure"),
+        };
+
+        harness.Poll(AssemblyWatcher.StablePollsRequired + 1);
+
+        Expect.AreEqual("test reload failure", harness.Watcher.LastResult(Path)?.Error);
+        Expect.IsTrue(
+            Log.Messages.Any(message =>
+                message.text.StartsWith(
+                    $"[Debug Assistance] Automatically reloading {Path} failed: ",
+                    StringComparison.Ordinal
+                )
+            )
+        );
+    }
+
+    [Test]
     public static void EachReloadGetsAHigherSequence()
     {
         using var harness = new Harness { Current = Rebuilt };

@@ -37,8 +37,8 @@ internal static class DebugWindowsOpenerPatch
         );
         if (!codeMatcher.IsValid)
         {
-            Log.Error(
-                "[DebugAssistance] Could not patch DebugWindowsOpener.DrawButtons, IL does not match expectations: call to get value of WidgetRow.FinalX was not found."
+            DebugAssistanceMod.Instance.LogError(
+                "Could not patch DebugWindowsOpener.DrawButtons, IL does not match expectations: call to get value of WidgetRow.FinalX was not found."
             );
             return codeMatcher.Instructions();
         }

@@ -8,7 +8,7 @@ namespace DebugAssistance.Tests.HotPatch;
 // unresolvable NullTargetMethodPatch and TargetMethodWithNamedTargetPatch.
 [TestFixture(TestType.MainMenu)]
 [WarningsAllowed(
-    @"Skipping DebugAssistance\.Tests\.HotPatch\.PatchAttributeScannerTests\+(NullTargetMethodPatch|TargetMethodWithNamedTargetPatch) while scanning"
+    @"^\[Debug Assistance\] Skipping DebugAssistance\.Tests\.HotPatch\.PatchAttributeScannerTests\+(NullTargetMethodPatch|TargetMethodWithNamedTargetPatch) while scanning"
 )]
 internal sealed class PatchAttributeScannerTests
 {

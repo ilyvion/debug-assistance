@@ -43,7 +43,7 @@ internal sealed class DebugAssistanceServerTests
     // thread from the mod constructor, before any language was loaded, which threw out of that
     // thread and took the process down.
     [Test]
-    [ErrorsAllowed("DebugAssistance could not start its web server on port")]
+    [ErrorsAllowed(@"^\[Debug Assistance\] DebugAssistance could not start its web server on port")]
     public static void WebServerStartLogsInsteadOfThrowingWhenPortIsAlreadyInUse()
     {
         var port = FindFreeTcpPort();

@@ -29,7 +29,9 @@ public static class DebugActions
     )]
 #pragma warning disable IDE0051 // Used by reflection
     private static void LogTestError() =>
-        Log.Error("DebugAssistance test error (safe to ignore) — triggered via debug action");
+        DebugAssistanceMod.Instance.LogError(
+            "Test error (safe to ignore) — triggered via debug action"
+        );
 
     [DebugOutput("Debug Assistance", false)]
     private static void DumpCaptureStore()

@@ -30,7 +30,7 @@ internal sealed class DebugAssistanceWebServer(ModContentPack content) : IDispos
             // At startup this runs from the mod constructor, before any language is loaded, so
             // the translated message waits until loading has finished.
             LongEventHandler.ExecuteWhenFinished(() =>
-                Log.Error(
+                DebugAssistanceMod.Instance.LogError(
                     "DebugAssistance.Server.StartFailed".Translate(port, e.Message, e.ErrorCode)
                 )
             );

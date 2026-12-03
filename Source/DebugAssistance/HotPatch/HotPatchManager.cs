@@ -96,7 +96,9 @@ internal sealed class HotPatchManager
         }
         catch (Exception ex)
         {
-            Log.Error($"[DebugAssistance] Applying an on-the-fly {patchType} patch failed: {ex}");
+            DebugAssistanceMod.Instance.LogError(
+                $"Applying an on-the-fly {patchType} patch failed: {ex}"
+            );
             return (null, DescribeApplyFailure(ex));
         }
 

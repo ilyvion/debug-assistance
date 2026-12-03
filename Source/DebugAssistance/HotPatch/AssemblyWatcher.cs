@@ -175,7 +175,9 @@ internal sealed class AssemblyWatcher : IDisposable
         {
             if (ex is not (IOException or BadImageFormatException or UnauthorizedAccessException))
             {
-                Log.Error($"[DebugAssistance] Automatically reloading {path} failed: {ex}");
+                DebugAssistanceMod.Instance.LogError(
+                    $"Automatically reloading {path} failed: {ex}"
+                );
             }
             result = new AutoReloadResult(sequence, path, null, null, ex.Message);
         }

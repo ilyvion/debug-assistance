@@ -90,7 +90,7 @@ internal sealed class DebugAssistanceServer(
             {
                 // An accept-level failure unrelated to Stop() (Stop() never reaches this call);
                 // log it and keep serving rather than taking the whole server down over it.
-                Log.Error($"DebugAssistance: HTTP listener accept failed: {e}");
+                DebugAssistanceMod.Instance.LogError($"HTTP listener accept failed: {e}");
                 continue;
             }
 

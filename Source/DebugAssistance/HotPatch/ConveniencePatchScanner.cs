@@ -55,8 +55,8 @@ internal static class ConveniencePatchScanner
         }
         catch (Exception ex)
         {
-            Log.Warning(
-                $"[DebugAssistance] Skipping {method.DeclaringType}.{method.Name} while scanning for convenience patches, its attributes could not be read: {ex}"
+            DebugAssistanceMod.Instance.LogWarning(
+                $"Skipping {method.DeclaringType}.{method.Name} while scanning for convenience patches, its attributes could not be read: {ex}"
             );
             return null;
         }
