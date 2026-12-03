@@ -395,7 +395,7 @@ internal sealed class MethodBrowserTests
     public static void BrowseMethodsListsOnlyTheGivenTypesOwnDeclaredMethods()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var goodType = assembly.GetType("Fixture.Good")!;
+        var goodType = assembly.GetType("Fixture.Good").OrThrow();
 
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
@@ -409,7 +409,7 @@ internal sealed class MethodBrowserTests
     public static void BrowseMethodsIncludesConstructorsAsConstructorInfo()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var goodType = assembly.GetType("Fixture.Good")!;
+        var goodType = assembly.GetType("Fixture.Good").OrThrow();
 
         var methods = MethodBrowser.BrowseMethods(assembly, goodType);
 
@@ -432,9 +432,9 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureIncludesEachParametersOwnName()
     {
-        var method = typeof(SignatureFixtureMethods).GetMethod(
-            nameof(SignatureFixtureMethods.WithNamedParams)
-        )!;
+        var method = typeof(SignatureFixtureMethods)
+            .GetMethod(nameof(SignatureFixtureMethods.WithNamedParams))
+            .OrThrow();
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -446,9 +446,9 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureMarksAByRefParameterAndKeepsItsName()
     {
-        var method = typeof(SignatureFixtureMethods).GetMethod(
-            nameof(SignatureFixtureMethods.WithByRefParam)
-        )!;
+        var method = typeof(SignatureFixtureMethods)
+            .GetMethod(nameof(SignatureFixtureMethods.WithByRefParam))
+            .OrThrow();
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -458,9 +458,9 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureKeepsTheFullNameForNonSystemParameterTypes()
     {
-        var method = typeof(SignatureFixtureMethods).GetMethod(
-            nameof(SignatureFixtureMethods.WithCustomTypeParam)
-        )!;
+        var method = typeof(SignatureFixtureMethods)
+            .GetMethod(nameof(SignatureFixtureMethods.WithCustomTypeParam))
+            .OrThrow();
 
         var signature = MethodBrowser.FormatSignature(method);
 
@@ -483,7 +483,9 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureUsesTheDeclaringTypeNameForAConstructor()
     {
-        var ctor = typeof(WithConstructorParams).GetConstructor([typeof(int), typeof(string)])!;
+        var ctor = typeof(WithConstructorParams)
+            .GetConstructor([typeof(int), typeof(string)])
+            .OrThrow();
 
         var signature = MethodBrowser.FormatSignature(ctor);
 
@@ -503,12 +505,14 @@ internal sealed class MethodBrowserTests
     [Test]
     public static void FormatSignatureMarksAStaticConstructorAsStatic()
     {
-        var cctor = typeof(WithStaticConstructor).GetConstructor(
-            BindingFlags.Static | BindingFlags.NonPublic,
-            null,
-            Type.EmptyTypes,
-            null
-        )!;
+        var cctor = typeof(WithStaticConstructor)
+            .GetConstructor(
+                BindingFlags.Static | BindingFlags.NonPublic,
+                null,
+                Type.EmptyTypes,
+                null
+            )
+            .OrThrow();
 
         var signature = MethodBrowser.FormatSignature(cctor);
 

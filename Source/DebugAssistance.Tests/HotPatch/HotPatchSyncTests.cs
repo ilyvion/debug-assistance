@@ -375,9 +375,11 @@ internal sealed class HotPatchSyncTests
             return OnTheFlyPatch.Create(target, method, method, OnTheFlyPatchType.Postfix, path, 1);
         }
 
-        var fromOlder = PatchFrom(olderBuild.GetType("Fixture.Older")!.GetMethod("Postfix")!);
+        var fromOlder = PatchFrom(
+            olderBuild.GetType("Fixture.Older").OrThrow().GetMethod("Postfix").OrThrow()
+        );
         var fromOtherPath = PatchFrom(
-            otherPathBuild.GetType("Fixture.OtherPath")!.GetMethod("Postfix")!
+            otherPathBuild.GetType("Fixture.OtherPath").OrThrow().GetMethod("Postfix").OrThrow()
         );
         var fromCurrent = PatchFrom(Method(nameof(AddTenPostfix)));
 

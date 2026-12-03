@@ -279,7 +279,11 @@ internal sealed class LiveAssemblyLoaderTests
             {
                 var (patch, error) = manager.Apply(
                     target,
-                    loaded.Assembly.GetType("Fixture.Patches")!.GetMethod("Postfix")!,
+                    loaded
+                        .Assembly.GetType("Fixture.Patches")
+                        .OrThrow()
+                        .GetMethod("Postfix")
+                        .OrThrow(),
                     OnTheFlyPatchType.Postfix,
                     path,
                     loaded.Generation

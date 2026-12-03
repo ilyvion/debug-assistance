@@ -50,7 +50,7 @@ internal sealed class McpResultsTests
     public static void MethodSearchListsEachAssemblyOnceAndKeepsTheMethodOrder()
     {
         var ownAssembly = typeof(McpResultsTests).Assembly;
-        var stringMethod = typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes)!;
+        var stringMethod = typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes).OrThrow();
 
         var result = McpResults.MethodSearch(
             10,
@@ -135,7 +135,7 @@ internal sealed class McpResultsTests
     public static void ConveniencePatchesGroupsPatchesByAssemblyAndKeepsTheirMetadataTokens()
     {
         var ownMethod = Method(nameof(SomePostfix));
-        var stringMethod = typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes)!;
+        var stringMethod = typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes).OrThrow();
 
         var groups = McpResults.ConveniencePatches([
             new ConveniencePatch("One", "First", OnTheFlyPatchType.Postfix, ownMethod),

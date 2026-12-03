@@ -98,9 +98,9 @@ internal sealed class ErrorsEndpointsJsonTests
     [Test]
     public static void ToFrameJsonNestsPatchesWithTheirOwnIndices()
     {
-        var patchMethod = typeof(ErrorsEndpointsJsonTests).GetMethod(
-            nameof(ToFrameJsonNestsPatchesWithTheirOwnIndices)
-        )!;
+        var patchMethod = typeof(ErrorsEndpointsJsonTests)
+            .GetMethod(nameof(ToFrameJsonNestsPatchesWithTheirOwnIndices))
+            .OrThrow();
         var patch = new CapturedPatchFrame("SomeMod", "prefix", patchMethod);
         var frame = new CapturedStackFrame(
             "raw",
@@ -144,7 +144,7 @@ internal sealed class ErrorsEndpointsJsonTests
         }
         Expect.AreEqual(
             typeof(ErrorsEndpointsJsonTests).FullName,
-            dto.PatchTarget!.DeclaringTypeName
+            dto.PatchTarget.DeclaringTypeName
         );
         Expect.AreEqual(
             nameof(ToFrameJsonIncludesAPatchTargetWhenTheFramesMethodResolvesToALiveMethod),
@@ -221,9 +221,9 @@ internal sealed class ErrorsEndpointsJsonTests
     [Test]
     public static void ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex()
     {
-        var patchMethod = typeof(ErrorsEndpointsJsonTests).GetMethod(
-            nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex)
-        )!;
+        var patchMethod = typeof(ErrorsEndpointsJsonTests)
+            .GetMethod(nameof(ToPatchJsonShapesThePatchesOwnFieldsAndIncludesItsIndex))
+            .OrThrow();
         var patch = new CapturedPatchFrame("SomeMod", "postfix", patchMethod);
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 2);
@@ -248,7 +248,9 @@ internal sealed class ErrorsEndpointsJsonTests
     public static void ToPatchJsonDisplayNameRendersAGenericDeclaringTypeAsValidCSharp()
     {
         var declaringType = typeof(GenericDisplayNameFixture<string>);
-        var patchMethod = declaringType.GetMethod(nameof(GenericDisplayNameFixture<>.DoTheThing))!;
+        var patchMethod = declaringType
+            .GetMethod(nameof(GenericDisplayNameFixture<>.DoTheThing))
+            .OrThrow();
         var patch = new CapturedPatchFrame("SomeMod", "prefix", patchMethod);
 
         var dto = ErrorsEndpoints.ToPatchJson(patch, 0);

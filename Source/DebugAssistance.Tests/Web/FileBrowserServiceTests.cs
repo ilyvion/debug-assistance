@@ -102,7 +102,7 @@ internal sealed class FileBrowserServiceTests
 
         var result = FileBrowserService.List(root, FileBrowserMode.Files, null);
 
-        Expect.AreEqual(Directory.GetParent(root)!.FullName, result.ParentPath);
+        Expect.AreEqual(Directory.GetParent(root)?.FullName, result.ParentPath);
     }
 
     // Simulates browsing into a directory this mod's process lacks permission to read — a
@@ -193,7 +193,7 @@ internal sealed class FileBrowserServiceTests
         var startInfo = new ProcessStartInfo("chmod") { UseShellExecute = false };
         startInfo.ArgumentList.Add(mode);
         startInfo.ArgumentList.Add(path);
-        using var process = Process.Start(startInfo)!;
+        using var process = Process.Start(startInfo).OrThrow();
         process.WaitForExit();
     }
 }

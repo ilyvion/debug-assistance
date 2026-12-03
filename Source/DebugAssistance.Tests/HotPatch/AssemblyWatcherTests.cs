@@ -118,7 +118,7 @@ internal sealed class AssemblyWatcherTests
         {
             return;
         }
-        Expect.IsTrue(result!.Error is null);
+        Expect.IsTrue(result.Error is null);
         Expect.AreEqual(2, result.Loaded?.Generation);
         Expect.AreEqual(Path, result.Path);
         Expect.AreEqual(1, harness.Notified.Count);

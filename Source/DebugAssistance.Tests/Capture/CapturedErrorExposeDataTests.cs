@@ -108,7 +108,11 @@ internal sealed class CapturedErrorExposeDataTests
             ResolvedAssemblyShortName = "SomeMod.dll",
         };
         frame.SetPatches([
-            new CapturedPatchFrame("some.mod.id", "prefix", typeof(object).GetMethod("ToString")!),
+            new CapturedPatchFrame(
+                "some.mod.id",
+                "prefix",
+                typeof(object).GetMethod("ToString").OrThrow()
+            ),
         ]);
         var original = new CapturedError(
             "System.NullReferenceException",
@@ -143,15 +147,15 @@ internal sealed class CapturedErrorExposeDataTests
         Expect.AreEqual(1, roundTripped.Frames.Count);
         var roundTrippedFrame = roundTripped.Frames[0];
         Expect.AreEqual(frame.RawText, roundTrippedFrame.RawText);
-        Expect.AreEqual(frame.DeclaringTypeName!, roundTrippedFrame.DeclaringTypeName);
-        Expect.AreEqual(frame.MethodName!, roundTrippedFrame.MethodName);
-        Expect.AreEqual(frame.FileName!, roundTrippedFrame.FileName);
-        Expect.AreEqual(frame.LineNumber!, roundTrippedFrame.LineNumber);
-        Expect.AreEqual(frame.ColumnNumber!, roundTrippedFrame.ColumnNumber);
-        Expect.AreEqual(frame.IlOffset!, roundTrippedFrame.IlOffset);
-        Expect.AreEqual(frame.ResolvedModName!, roundTrippedFrame.ResolvedModName);
+        Expect.AreEqual(frame.DeclaringTypeName, roundTrippedFrame.DeclaringTypeName);
+        Expect.AreEqual(frame.MethodName, roundTrippedFrame.MethodName);
+        Expect.AreEqual(frame.FileName, roundTrippedFrame.FileName);
+        Expect.AreEqual(frame.LineNumber, roundTrippedFrame.LineNumber);
+        Expect.AreEqual(frame.ColumnNumber, roundTrippedFrame.ColumnNumber);
+        Expect.AreEqual(frame.IlOffset, roundTrippedFrame.IlOffset);
+        Expect.AreEqual(frame.ResolvedModName, roundTrippedFrame.ResolvedModName);
         Expect.AreEqual(
-            frame.ResolvedAssemblyShortName!,
+            frame.ResolvedAssemblyShortName,
             roundTrippedFrame.ResolvedAssemblyShortName
         );
         // Never Scribed — Type/MethodBase/Assembly must not be persisted directly. Must stay
@@ -164,8 +168,8 @@ internal sealed class CapturedErrorExposeDataTests
         var originalPatch = frame.Patches[0];
         Expect.AreEqual(originalPatch.OwnerModId, roundTrippedPatch.OwnerModId);
         Expect.AreEqual(originalPatch.PatchKind, roundTrippedPatch.PatchKind);
-        Expect.AreEqual(originalPatch.DeclaringTypeName!, roundTrippedPatch.DeclaringTypeName);
-        Expect.AreEqual(originalPatch.MethodName!, roundTrippedPatch.MethodName);
+        Expect.AreEqual(originalPatch.DeclaringTypeName, roundTrippedPatch.DeclaringTypeName);
+        Expect.AreEqual(originalPatch.MethodName, roundTrippedPatch.MethodName);
         // Never Scribed, same rule as the frame's own Method/Assembly.
         Expect.IsTrue(roundTrippedPatch.Method is null);
     }
@@ -222,7 +226,7 @@ internal sealed class CapturedErrorExposeDataTests
         Expect.AreEqual(1, roundTrippedCause.Frames.Count);
         Expect.AreEqual(causeFrame.RawText, roundTrippedCause.Frames[0].RawText);
         Expect.AreEqual(
-            causeFrame.DeclaringTypeName!,
+            causeFrame.DeclaringTypeName,
             roundTrippedCause.Frames[0].DeclaringTypeName
         );
     }

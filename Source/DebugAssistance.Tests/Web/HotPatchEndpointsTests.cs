@@ -185,7 +185,11 @@ internal sealed class HotPatchEndpointsTests
     public static void ResolveMethodFindsTheMethodTheTokenWasTakenFrom()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var expected = assembly.GetType("Fixture.Target")!.GetMethod("DoTheThing")!;
+        var expected = assembly
+            .GetType("Fixture.Target")
+            .OrThrow()
+            .GetMethod("DoTheThing")
+            .OrThrow();
 
         var resolved = HotPatchEndpoints.ResolveMethod(assembly, expected.MetadataToken);
 
@@ -194,8 +198,8 @@ internal sealed class HotPatchEndpointsTests
         {
             return;
         }
-        Expect.AreEqual("DoTheThing", resolved!.Name);
-        Expect.AreEqual("Fixture.Target", resolved.DeclaringType!.FullName);
+        Expect.AreEqual("DoTheThing", resolved.Name);
+        Expect.AreEqual("Fixture.Target", resolved.DeclaringType?.FullName);
     }
 
     [Test]
@@ -217,7 +221,7 @@ internal sealed class HotPatchEndpointsTests
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
 
-        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(assembly.FullName!);
+        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(assembly.FullName.OrThrow());
 
         Expect.IsTrue(resolved == assembly);
     }
@@ -235,7 +239,7 @@ internal sealed class HotPatchEndpointsTests
         var second = LoadFixture(BuildFixtureAssembly(sharedName));
         Expect.AreEqual(second.FullName, first.FullName);
 
-        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(first.FullName!);
+        var resolved = HotPatchEndpoints.ResolveAssemblyByFullName(first.FullName.OrThrow());
 
         Expect.IsTrue(resolved == second);
     }
@@ -277,8 +281,8 @@ internal sealed class HotPatchEndpointsTests
     public static void ToDtoShapesABrowsedMethodsFieldsForTheWireFormat()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var type = assembly.GetType("Fixture.Target")!;
-        var method = type.GetMethod("DoTheThing")!;
+        var type = assembly.GetType("Fixture.Target").OrThrow();
+        var method = type.GetMethod("DoTheThing").OrThrow();
         var browsed = new BrowsedMethod(assembly, type, method);
 
         var dto = HotPatchEndpoints.ToDto(browsed);
@@ -299,8 +303,8 @@ internal sealed class HotPatchEndpointsTests
     public static void ToDtoUsesTheDeclaringTypeNameAsMethodNameForAConstructor()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var type = assembly.GetType("Fixture.Target")!;
-        var ctor = type.GetConstructor(Type.EmptyTypes)!;
+        var type = assembly.GetType("Fixture.Target").OrThrow();
+        var ctor = type.GetConstructor(Type.EmptyTypes).OrThrow();
         var browsed = new BrowsedMethod(assembly, type, ctor);
 
         var dto = HotPatchEndpoints.ToDto(browsed);
@@ -354,7 +358,7 @@ internal sealed class HotPatchEndpointsTests
     public static void ResolveCompatibilityFilterResolvesATargetAndPatchTypeWhenAllThreeQueryValuesAreValid()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var target = assembly.GetType("Fixture.Target")!.GetMethod("DoTheThing")!;
+        var target = assembly.GetType("Fixture.Target").OrThrow().GetMethod("DoTheThing").OrThrow();
         var query = new NameValueCollection
         {
             ["targetAssemblyFullName"] = assembly.FullName,
@@ -369,7 +373,7 @@ internal sealed class HotPatchEndpointsTests
         {
             return;
         }
-        Expect.IsTrue(resolved!.Value.Target == target);
+        Expect.IsTrue(resolved.Value.Target == target);
         Expect.AreEqual(OnTheFlyPatchType.Postfix, resolved.Value.PatchType);
     }
 
@@ -377,7 +381,7 @@ internal sealed class HotPatchEndpointsTests
     public static void ResolveCompatibilityFilterReturnsNullWhenAnyQueryValueIsMissingOrMalformed()
     {
         var assembly = LoadFixture(BuildFixtureAssembly());
-        var target = assembly.GetType("Fixture.Target")!.GetMethod("DoTheThing")!;
+        var target = assembly.GetType("Fixture.Target").OrThrow().GetMethod("DoTheThing").OrThrow();
 
         Expect.IsTrue(
             HotPatchEndpoints.ResolveCompatibilityFilter(
@@ -434,7 +438,7 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsReturnsTheTotalMethodCountWhenNoCompatibilityFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType")!;
+        var type = assembly.GetType("Fixture.MixedType").OrThrow();
 
         // CompatibleMethod, IncompatibleMethod, and the implicit default constructor
         // TypeBuilder.CreateType() adds since MixedType never declares one of its own.
@@ -445,8 +449,8 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsCountsOnlyCompatibleMethodsWhenAFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType")!;
-        var target = type.GetMethod("CompatibleMethod")!;
+        var type = assembly.GetType("Fixture.MixedType").OrThrow();
+        var target = type.GetMethod("CompatibleMethod").OrThrow();
 
         var count = HotPatchEndpoints.CountMethods(
             assembly,
@@ -465,8 +469,8 @@ internal sealed class HotPatchEndpointsTests
     public static void CountMethodsExcludesConstructorsWhenAFilterIsGiven()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var type = assembly.GetType("Fixture.MixedType")!;
-        var target = type.GetMethod("CompatibleMethod")!;
+        var type = assembly.GetType("Fixture.MixedType").OrThrow();
+        var target = type.GetMethod("CompatibleMethod").OrThrow();
 
         var methods = MethodBrowser.BrowseMethods(assembly, type);
         Expect.IsTrue(methods.Select(m => m.Method.Name).Contains(".ctor"));
@@ -484,8 +488,12 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsFalseForATypeWithNoCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var incompatibleType = assembly.GetType("Fixture.AllIncompatibleType")!;
-        var target = assembly.GetType("Fixture.MixedType")!.GetMethod("CompatibleMethod")!;
+        var incompatibleType = assembly.GetType("Fixture.AllIncompatibleType").OrThrow();
+        var target = assembly
+            .GetType("Fixture.MixedType")
+            .OrThrow()
+            .GetMethod("CompatibleMethod")
+            .OrThrow();
 
         Expect.IsFalse(
             HotPatchEndpoints.HasCompatibleMethod(
@@ -500,8 +508,8 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsTrueForATypeWithAtLeastOneCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var mixedType = assembly.GetType("Fixture.MixedType")!;
-        var target = mixedType.GetMethod("CompatibleMethod")!;
+        var mixedType = assembly.GetType("Fixture.MixedType").OrThrow();
+        var target = mixedType.GetMethod("CompatibleMethod").OrThrow();
 
         Expect.IsTrue(
             HotPatchEndpoints.HasCompatibleMethod(
@@ -526,7 +534,7 @@ internal sealed class HotPatchEndpointsTests
     public static void HasCompatibleMethodIsFalseForATypeWithNoMethodsAtAllEvenWithoutAFilter()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var emptyType = assembly.GetType("Fixture.EmptyType")!;
+        var emptyType = assembly.GetType("Fixture.EmptyType").OrThrow();
 
         Expect.IsFalse(HotPatchEndpoints.HasCompatibleMethod(assembly, emptyType, null));
     }
@@ -535,7 +543,11 @@ internal sealed class HotPatchEndpointsTests
     public static void CountCompatibleTypesCountsOnlyTypesWithAtLeastOneCompatibleMethod()
     {
         var assembly = LoadFixture(BuildCompatibilityFixtureAssembly());
-        var target = assembly.GetType("Fixture.MixedType")!.GetMethod("CompatibleMethod")!;
+        var target = assembly
+            .GetType("Fixture.MixedType")
+            .OrThrow()
+            .GetMethod("CompatibleMethod")
+            .OrThrow();
 
         var count = HotPatchEndpoints.CountCompatibleTypes(
             assembly,
@@ -754,10 +766,10 @@ internal sealed class HotPatchEndpointsTests
     {
         var name = $"DAHotPatchEndpointsSyncFixture_{Guid.NewGuid():N}";
         var assemblyName = new AssemblyName(name);
-        var dir = Path.GetDirectoryName(path);
+        var dir = Path.GetDirectoryName(path).OrThrow();
         var fileName = name + ".dll";
 
-        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir!, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
         var moduleBuilder = assemblyBuilder.Module;
         var type = moduleBuilder.DefineType(
             "Fixture.SyncPatches",
@@ -768,7 +780,7 @@ internal sealed class HotPatchEndpointsTests
         );
         type.SetCustomAttribute(
             new CustomAttributeBuilder(
-                typeof(HarmonyPatch).GetConstructor([typeof(Type), typeof(string)])!,
+                typeof(HarmonyPatch).GetConstructor([typeof(Type), typeof(string)]).OrThrow(),
                 [typeof(HotPatchEndpointsTests), nameof(SyncLoadEndpointTarget)]
             )
         );
@@ -779,13 +791,16 @@ internal sealed class HotPatchEndpointsTests
             Type.EmptyTypes
         );
         method.SetCustomAttribute(
-            new CustomAttributeBuilder(typeof(HarmonyPostfix).GetConstructor(Type.EmptyTypes)!, [])
+            new CustomAttributeBuilder(
+                typeof(HarmonyPostfix).GetConstructor(Type.EmptyTypes).OrThrow(),
+                []
+            )
         );
         method.GetILGenerator().Emit(OpCodes.Ret);
         _ = type.CreateType();
         assemblyBuilder.Save();
 
-        File.Copy(Path.Combine(dir!, fileName), path, overwrite: true);
+        File.Copy(Path.Combine(dir, fileName), path, overwrite: true);
     }
 
     // The default (sync) load applies the build's attribute-declared patch on the first load, then

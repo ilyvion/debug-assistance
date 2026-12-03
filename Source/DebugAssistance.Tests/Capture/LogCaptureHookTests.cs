@@ -32,7 +32,7 @@ internal sealed class LogCaptureHookTests
 
         var rawText = stackTrace.ToString();
         var capture = new RawCapture(
-            exception.GetType().FullName!,
+            exception.GetType().FullName.OrThrow(),
             exception.Message,
             stackTrace.GetFrames() ?? [],
             rawText,

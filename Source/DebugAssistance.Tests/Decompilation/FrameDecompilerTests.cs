@@ -307,11 +307,11 @@ internal sealed class FrameDecompilerTests
     // text itself proves which build actually got decompiled.
     private static void BuildReloadableFixtureAt(string path, int constant)
     {
-        var dir = Path.GetDirectoryName(path);
+        var dir = Path.GetDirectoryName(path).OrThrow();
         var fileName = Path.GetFileName(path);
         var assemblyName = new AssemblyName(Path.GetFileNameWithoutExtension(fileName));
 
-        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir!, fileName);
+        var assemblyBuilder = new FixtureAssemblyBuilder(assemblyName, dir, fileName);
         var moduleBuilder = assemblyBuilder.Module;
         var typeBuilder = moduleBuilder.DefineType("Fixture.Target", TypeAttributes.Public);
         var methodBuilder = typeBuilder.DefineMethod(
@@ -386,10 +386,12 @@ internal sealed class FrameDecompilerTests
     public static void DecompilePatchFallsBackToSearchingLoadedAssembliesWhenNoLiveMethodRemains()
     {
         FrameDecompiler.ResetCacheForTests();
-        var method = typeof(FrameDecompilerTests).GetMethod(
-            nameof(ProbeMethodForPatchFallback),
-            BindingFlags.NonPublic | BindingFlags.Static
-        )!;
+        var method = typeof(FrameDecompilerTests)
+            .GetMethod(
+                nameof(ProbeMethodForPatchFallback),
+                BindingFlags.NonPublic | BindingFlags.Static
+            )
+            .OrThrow();
         var patch = new CapturedPatchFrame("some.mod", "prefix", method)
         {
             // Simulates a reload from a save: the transient live Method reference is gone,

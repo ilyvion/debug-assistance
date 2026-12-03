@@ -15,14 +15,12 @@ internal sealed class OnTheFlyPatchTests
     [Test]
     public static void CreatePopulatesEveryFieldFromItsArguments()
     {
-        var target = typeof(OnTheFlyPatchTests).GetMethod(
-            nameof(FixtureTarget),
-            BindingFlags.NonPublic | BindingFlags.Static
-        )!;
-        var patchMethod = typeof(OnTheFlyPatchTests).GetMethod(
-            nameof(FixturePatchMethod),
-            BindingFlags.NonPublic | BindingFlags.Static
-        )!;
+        var target = typeof(OnTheFlyPatchTests)
+            .GetMethod(nameof(FixtureTarget), BindingFlags.NonPublic | BindingFlags.Static)
+            .OrThrow();
+        var patchMethod = typeof(OnTheFlyPatchTests)
+            .GetMethod(nameof(FixturePatchMethod), BindingFlags.NonPublic | BindingFlags.Static)
+            .OrThrow();
 
         var patch = OnTheFlyPatch.Create(
             target,
@@ -46,14 +44,12 @@ internal sealed class OnTheFlyPatchTests
     [Test]
     public static void CreateGeneratesADifferentIdForEachCall()
     {
-        var target = typeof(OnTheFlyPatchTests).GetMethod(
-            nameof(FixtureTarget),
-            BindingFlags.NonPublic | BindingFlags.Static
-        )!;
-        var patchMethod = typeof(OnTheFlyPatchTests).GetMethod(
-            nameof(FixturePatchMethod),
-            BindingFlags.NonPublic | BindingFlags.Static
-        )!;
+        var target = typeof(OnTheFlyPatchTests)
+            .GetMethod(nameof(FixtureTarget), BindingFlags.NonPublic | BindingFlags.Static)
+            .OrThrow();
+        var patchMethod = typeof(OnTheFlyPatchTests)
+            .GetMethod(nameof(FixturePatchMethod), BindingFlags.NonPublic | BindingFlags.Static)
+            .OrThrow();
 
         var first = OnTheFlyPatch.Create(
             target,

@@ -10,7 +10,7 @@ internal sealed class FrameModResolverTests
     [Test]
     public static void ResolveLiveFrameFallsBackToAssemblyResolutionForAnUnpatchedMethod()
     {
-        var stackFrame = new StackTrace(fNeedFileInfo: false).GetFrame(0)!;
+        var stackFrame = new StackTrace(fNeedFileInfo: false).GetFrame(0).OrThrow();
         var liveFrame = new CapturedStackFrame("raw", null, null, fileName: null, lineNumber: null);
         var parsedFrame = new CapturedStackFrame(
             "raw",
@@ -26,7 +26,7 @@ internal sealed class FrameModResolverTests
         // A method Harmony has never patched must resolve the same way through both paths —
         // in particular, never the empty string GetPatchInfo(unpatched-method)?.Owners produces.
         Expect.IsFalse(string.IsNullOrEmpty(liveFrame.ResolvedModName));
-        Expect.AreEqual(parsedFrame.ResolvedModName!, liveFrame.ResolvedModName);
+        Expect.AreEqual(parsedFrame.ResolvedModName, liveFrame.ResolvedModName);
     }
 
     // NoInlining: a trivial one-liner like this is a prime JIT-inlining candidate, and an inlined

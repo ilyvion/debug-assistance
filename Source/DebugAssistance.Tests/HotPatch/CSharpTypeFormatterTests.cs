@@ -35,7 +35,9 @@ internal sealed class CSharpTypeFormatterTests
     [Test]
     public static void DescribeMethodRendersAMethodOnAGenericDeclaringTypeAsValidCSharp()
     {
-        var method = typeof(GenericFixture<string>).GetMethod(nameof(GenericFixture<>.DoTheThing))!;
+        var method = typeof(GenericFixture<string>)
+            .GetMethod(nameof(GenericFixture<>.DoTheThing))
+            .OrThrow();
 
         Expect.AreEqual(
             "DebugAssistance.Tests.HotPatch.CSharpTypeFormatterTests.GenericFixture<string>.DoTheThing",

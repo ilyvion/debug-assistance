@@ -60,7 +60,7 @@ internal sealed class ScaffoldEndpointsTests
             Path.Combine(dir, "MyPatch", AgentInstructionsTemplate.FileName)
         );
         Expect.IsTrue(
-            instructions.Contains(result.ExpectedAssemblyPath!, StringComparison.Ordinal)
+            instructions.Contains(result.ExpectedAssemblyPath.OrThrow(), StringComparison.Ordinal)
         );
         Expect.IsFalse(
             instructions.Contains(

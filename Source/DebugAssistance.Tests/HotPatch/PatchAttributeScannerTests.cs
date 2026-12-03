@@ -208,7 +208,7 @@ internal sealed class PatchAttributeScannerTests
     public static void ScanResolvesAPropertyGetterTarget()
     {
         var discovered = DiscoveredFrom(typeof(GetterTargetPatch));
-        var getter = typeof(Targets).GetProperty(nameof(Targets.Baz))!.GetGetMethod();
+        var getter = typeof(Targets).GetProperty(nameof(Targets.Baz)).OrThrow().GetGetMethod();
 
         Expect.AreEqual(1, discovered.Count);
         Expect.IsTrue(discovered[0].Target == getter);
