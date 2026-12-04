@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-04
+
 ### Dependencies
 
 - ilyvion's Laboratory: v0.27.0
@@ -110,7 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An Error Inspector for browsing captured errors, with inline decompilation of stack frames and applied Harmony patches.
 - A Hot Patch view for hot-loading assemblies with patches and applying them live, without restarting the game, as well as a button to scaffold a ready-to-build patch project for a given target method.
 
-[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/ilyvion/debug-assistance/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/ilyvion/debug-assistance/compare/v0.4.1..v0.4.2
 [0.4.1]: https://github.com/ilyvion/debug-assistance/compare/v0.4.0..v0.4.1
 [0.4.0]: https://github.com/ilyvion/debug-assistance/compare/v0.3.0..v0.4.0
 [0.3.0]: https://github.com/ilyvion/debug-assistance/compare/v0.2.0..v0.3.0
