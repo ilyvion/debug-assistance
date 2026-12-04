@@ -7,6 +7,11 @@ namespace DebugAssistance.HotPatch;
 // Harmony's special parameter names, never a signature matched to a particular target.
 internal static class ConveniencePatches
 {
+    // Set while a logging patch runs on this thread. Every logging patch does nothing while it's
+    // set, because the methods called to log can themselves be patched with a logging patch.
+    [ThreadStatic]
+    private static bool isLogging;
+
 #pragma warning disable IDE0051 // Used by reflection/Harmony, not by any direct call
 
     [ConveniencePatch(
@@ -26,8 +31,9 @@ internal static class ConveniencePatches
         Exception __exception
     )
     {
-        if (__exception is not null)
+        if (__exception is not null && !isLogging)
         {
+            isLogging = true;
             try
             {
                 Log.Error(
@@ -37,6 +43,10 @@ internal static class ConveniencePatches
             catch (Exception ex)
             {
                 ReportLoggingFailure(nameof(CatchAndLogException), ex);
+            }
+            finally
+            {
+                isLogging = false;
             }
         }
         return null;
@@ -49,6 +59,12 @@ internal static class ConveniencePatches
     )]
     private static void PrintArguments(MethodBase __originalMethod, object[] __args)
     {
+        if (isLogging)
+        {
+            return;
+        }
+
+        isLogging = true;
         try
         {
             Log.Message(
@@ -59,6 +75,10 @@ internal static class ConveniencePatches
         {
             ReportLoggingFailure(nameof(PrintArguments), ex);
         }
+        finally
+        {
+            isLogging = false;
+        }
     }
 
     [ConveniencePatch(
@@ -68,6 +88,12 @@ internal static class ConveniencePatches
     )]
     private static void PrintReturnValue(MethodBase __originalMethod, object __result)
     {
+        if (isLogging)
+        {
+            return;
+        }
+
+        isLogging = true;
         try
         {
             Log.Message(
@@ -78,6 +104,10 @@ internal static class ConveniencePatches
         {
             ReportLoggingFailure(nameof(PrintReturnValue), ex);
         }
+        finally
+        {
+            isLogging = false;
+        }
     }
 
     [ConveniencePatch(
@@ -87,6 +117,12 @@ internal static class ConveniencePatches
     )]
     private static void LogMethodCall(MethodBase __originalMethod)
     {
+        if (isLogging)
+        {
+            return;
+        }
+
+        isLogging = true;
         try
         {
             Log.Message(
@@ -97,6 +133,10 @@ internal static class ConveniencePatches
         {
             ReportLoggingFailure(nameof(LogMethodCall), ex);
         }
+        finally
+        {
+            isLogging = false;
+        }
     }
 
     [ConveniencePatch(
@@ -106,6 +146,12 @@ internal static class ConveniencePatches
     )]
     private static void LogCallWithStackTrace(MethodBase __originalMethod)
     {
+        if (isLogging)
+        {
+            return;
+        }
+
+        isLogging = true;
         try
         {
             Log.Message(
@@ -115,6 +161,10 @@ internal static class ConveniencePatches
         catch (Exception ex)
         {
             ReportLoggingFailure(nameof(LogCallWithStackTrace), ex);
+        }
+        finally
+        {
+            isLogging = false;
         }
     }
 

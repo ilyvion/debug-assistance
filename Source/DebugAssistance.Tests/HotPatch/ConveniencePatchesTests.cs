@@ -182,4 +182,166 @@ internal sealed class ConveniencePatchesTests
         _ = BuiltIn("LogMethodCall").Invoke(null, noMethod);
         _ = BuiltIn("LogCallWithStackTrace").Invoke(null, noMethod);
     }
+
+    // Unbounded recursion would overflow the stack and kill the game, so the Log hook below throws
+    // once it has been called this often.
+    private const int LogCallLimit = 20;
+
+    private static int logCalls;
+    private static Action? onLogCall;
+
+    private static void LogHook()
+    {
+        if (++logCalls > LogCallLimit)
+        {
+            throw new InvalidOperationException("The logging patch called itself");
+        }
+        onLogCall?.Invoke();
+    }
+
+    // Counts the calls to a Verse.Log method, and runs callback during each of them.
+    private static void WithLogHook(string logMethodName, Action? callback, Action action)
+    {
+        var harmony = new Harmony("test.debugassistance.conveniencepatchestests.loghook");
+        var target = AccessTools.Method(typeof(Log), logMethodName, [typeof(string)]);
+        var hook = AccessTools.Method(typeof(ConveniencePatchesTests), nameof(LogHook));
+        _ = harmony.Patch(
+            target,
+            prefix: new HarmonyMethod(hook) { priority = HarmonyLib.Priority.First }
+        );
+        try
+        {
+            logCalls = 0;
+            onLogCall = callback;
+            action();
+        }
+        finally
+        {
+            onLogCall = null;
+            harmony.Unpatch(target, hook);
+        }
+    }
+
+    private static void ExpectLogsOncePerCall(
+        string patchName,
+        OnTheFlyPatchType patchType,
+        string targetName,
+        string logMethodName,
+        Action callTarget
+    ) =>
+        WithPatch(
+            patchName,
+            patchType,
+            targetName,
+            () =>
+                WithLogHook(
+                    logMethodName,
+                    callTarget,
+                    () =>
+                    {
+                        callTarget();
+                        Expect.AreEqual(1, logCalls);
+
+                        // The patch must log again once the first call is done.
+                        callTarget();
+                        Expect.AreEqual(2, logCalls);
+                    }
+                )
+        );
+
+    [Test]
+    public static void PrintArgumentsDoesNotRecurseWhenLoggingCallsTheTarget() =>
+        ExpectLogsOncePerCall(
+            "PrintArguments",
+            OnTheFlyPatchType.Prefix,
+            nameof(ArgumentsTarget),
+            nameof(Log.Message),
+            () => ArgumentsTarget(null, null, 0)
+        );
+
+    [Test]
+    public static void LogMethodCallDoesNotRecurseWhenLoggingCallsTheTarget() =>
+        ExpectLogsOncePerCall(
+            "LogMethodCall",
+            OnTheFlyPatchType.Prefix,
+            nameof(ArgumentsTarget),
+            nameof(Log.Message),
+            () => ArgumentsTarget(null, null, 0)
+        );
+
+    [Test]
+    public static void LogCallWithStackTraceDoesNotRecurseWhenLoggingCallsTheTarget() =>
+        ExpectLogsOncePerCall(
+            "LogCallWithStackTrace",
+            OnTheFlyPatchType.Prefix,
+            nameof(ArgumentsTarget),
+            nameof(Log.Message),
+            () => ArgumentsTarget(null, null, 0)
+        );
+
+    [Test]
+    public static void PrintReturnValueDoesNotRecurseWhenLoggingCallsTheTarget() =>
+        ExpectLogsOncePerCall(
+            "PrintReturnValue",
+            OnTheFlyPatchType.Postfix,
+            nameof(ReturnValueTarget),
+            nameof(Log.Message),
+            () => _ = ReturnValueTarget("result")
+        );
+
+    // The nested call's exception is swallowed without being logged; if it escaped, it would be
+    // reported as a logging failure, whose warning fails this test.
+    [Test]
+    [ErrorsAllowed("ThrowingTarget threw: ")]
+    public static void CatchAndLogExceptionDoesNotRecurseWhenLoggingCallsTheTarget() =>
+        ExpectLogsOncePerCall(
+            "CatchAndLogException",
+            OnTheFlyPatchType.Finalizer,
+            nameof(ThrowingTarget),
+            nameof(Log.Error),
+            () => ThrowingTarget(new InvalidOperationException("test failure"))
+        );
+
+    [Test]
+    public static void LoggingPrefixesCanBeAppliedToLogMessageItself()
+    {
+        foreach (var name in new[] { "PrintArguments", "LogMethodCall", "LogCallWithStackTrace" })
+        {
+            var manager = new HotPatchManager("test.debugassistance.conveniencepatchestests");
+            var (patch, error) = manager.Apply(
+                AccessTools.Method(typeof(Log), nameof(Log.Message), [typeof(string)]),
+                BuiltIn(name),
+                OnTheFlyPatchType.Prefix,
+                "fixture.dll",
+                1
+            );
+            Expect.IsTrue(error is null, error);
+            if (patch is null)
+            {
+                return;
+            }
+
+            try
+            {
+                WithLogHook(
+                    nameof(Log.Message),
+                    null,
+                    () =>
+                    {
+                        Log.Message($"original message for {name}");
+
+                        // The call above and the one the patch makes to log it.
+                        Expect.AreEqual(2, logCalls);
+                    }
+                );
+            }
+            finally
+            {
+                _ = manager.Remove(patch);
+            }
+
+            ExpectLogged($"original message for {name}");
+            ExpectLogged($"[DebugAssistance({name})]");
+        }
+    }
 }
