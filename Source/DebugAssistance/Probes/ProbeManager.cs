@@ -61,10 +61,11 @@ internal sealed class ProbeManager
         }
     }
 
-    // Re-arms an existing, no-longer-active probe on the same target (e.g. one that hit its
-    // invocation cap) rather than stacking a second prefix on top of it. Harmony throws for a
-    // target it can't patch at all (e.g. an abstract or generic-definition method) -- caught here
-    // and returned as a message rather than left to propagate, the same as HotPatchManager.Apply.
+    // Returns the target's active probe if it has one. A prefix left on the target by a stopped
+    // probe that couldn't be unpatched is reused, since a second copy would count every call twice.
+    // Harmony throws for a target it can't patch at all (e.g. an abstract or generic-definition
+    // method) -- caught here and returned as a message rather than left to propagate, the same as
+    // HotPatchManager.Apply.
     internal (ProbeDefinition? Probe, string? Error) AddProbe(MethodBase target)
     {
         if (ActiveByTarget.TryGetValue(target, out var existingActive) && existingActive.IsActive)
@@ -83,7 +84,10 @@ internal sealed class ProbeManager
 
         try
         {
-            _ = _harmony.Patch(target, prefix: new HarmonyMethod(SharedPrefixMethod));
+            if (!HasSharedPrefix(target))
+            {
+                _ = _harmony.Patch(target, prefix: new HarmonyMethod(SharedPrefixMethod));
+            }
         }
         catch (Exception ex)
         {
@@ -100,9 +104,15 @@ internal sealed class ProbeManager
         return (probe, null);
     }
 
-    // Unpatches (if still active) and marks ManuallyRemoved, then drops the ProbeDefinition from
-    // the active set entirely — unlike an invocation-capped probe, a manually removed one isn't
-    // kept around for the UI to keep showing. Returns false without touching Harmony at all if
+    private static bool HasSharedPrefix(MethodBase target) =>
+        Harmony
+            .GetPatchInfo(target)
+            ?.Prefixes.Any(prefix => prefix.PatchMethod == SharedPrefixMethod) == true;
+
+    // Drops the ProbeDefinition from the active set entirely — unlike an invocation-capped probe, a
+    // manually removed one isn't kept around for the UI to keep showing — and, if it's still
+    // active, marks it ManuallyRemoved and unpatches it. A failure to unpatch is only logged, since
+    // the probe has stopped recording either way. Returns false without touching Harmony at all if
     // `id` isn't (or is no longer) tracked.
     internal bool RemoveProbe(string id)
     {
@@ -116,12 +126,18 @@ internal sealed class ProbeManager
             _ = _byId.Remove(id);
         }
 
-        if (probe.IsActive)
+        var wasActive = probe.TryDeactivate(ProbeCapReason.ManuallyRemoved);
+
+        // Removes the entry only if it's this probe's own: a stopped probe's target may have a
+        // newer probe by now.
+        _ = ((ICollection<KeyValuePair<MethodBase, ProbeDefinition>>)ActiveByTarget).Remove(
+            new KeyValuePair<MethodBase, ProbeDefinition>(probe.TargetMethod, probe)
+        );
+
+        if (wasActive)
         {
-            _harmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);
-            probe.Deactivate(ProbeCapReason.ManuallyRemoved);
+            UnpatchStoppedProbe(probe);
         }
-        _ = ActiveByTarget.TryRemove(probe.TargetMethod, out _);
 
         return true;
     }
@@ -149,7 +165,7 @@ internal sealed class ProbeManager
                 && probe.TryDeactivate(ProbeCapReason.InvocationCapReached)
             )
             {
-                UnpatchDuringProbedCall(probe);
+                UnpatchStoppedProbe(probe);
             }
             return;
         }
@@ -167,16 +183,17 @@ internal sealed class ProbeManager
                 DebugAssistanceMod.Instance.LogError(
                     $"The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
                 );
-                UnpatchDuringProbedCall(probe);
+                UnpatchStoppedProbe(probe);
             }
         }
     }
 #pragma warning restore IDE0051
 
     // Unpatching makes Harmony rebuild the target with its remaining patches, which throws if one
-    // of them no longer applies. The exception must not reach the probed method. The probe must
-    // already be deactivated, so that a prefix left in place does nothing.
-    private static void UnpatchDuringProbedCall(ProbeDefinition probe)
+    // of them no longer applies. The exception must not reach the probed method or the caller
+    // removing the probe. The probe must already be deactivated, so that a prefix left in place
+    // does nothing.
+    private static void UnpatchStoppedProbe(ProbeDefinition probe)
     {
         try
         {

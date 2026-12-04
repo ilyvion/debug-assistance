@@ -235,7 +235,7 @@ internal sealed class ProbeManagerTests
         MethodInfo target,
         ProbeHitStore hitStore,
         long maxInvocations,
-        Action<ProbeDefinition> action
+        Action<ProbeManager, ProbeDefinition> action
     )
     {
         const string ProbeHarmonyId = "test.debugassistance.probemanagertests.failingunpatch";
@@ -255,7 +255,7 @@ internal sealed class ProbeManagerTests
             Expect.IsTrue(error is null, error);
 
             failRebuilding = true;
-            action(probe!);
+            action(manager, probe!);
         }
         finally
         {
@@ -287,7 +287,7 @@ internal sealed class ProbeManagerTests
             AccessTools.Method(typeof(ProbeManagerTests), nameof(CapUnpatchTarget)),
             new ProbeHitStore(() => 500),
             maxInvocations: 2,
-            probe =>
+            (_, probe) =>
             {
                 capUnpatchTargetCalls = 0;
 
@@ -318,7 +318,7 @@ internal sealed class ProbeManagerTests
             AccessTools.Method(typeof(ProbeManagerTests), nameof(FailedUnpatchTarget)),
             new ProbeHitStore(() => throw new InvalidOperationException("test failure")),
             maxInvocations: 1000,
-            probe =>
+            (_, probe) =>
             {
                 failedUnpatchTargetCalls = 0;
 
@@ -335,4 +335,100 @@ internal sealed class ProbeManagerTests
                 ExpectLogged($"Removing the stopped probe on {probe.TargetDisplayName} failed: ");
             }
         );
+
+    private static int removeUnpatchTargetCalls;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RemoveUnpatchTarget() => removeUnpatchTargetCalls++;
+
+    [Test]
+    [ErrorsAllowed(@"^\[Debug Assistance\] Removing the stopped probe on .* failed")]
+    public static void AFailureToUnpatchAManuallyRemovedProbeStillStopsAndRemovesIt() =>
+        WithFailingUnpatch(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(RemoveUnpatchTarget)),
+            new ProbeHitStore(() => 500),
+            maxInvocations: 1000,
+            (manager, probe) =>
+            {
+                removeUnpatchTargetCalls = 0;
+
+                Expect.IsTrue(manager.RemoveProbe(probe.Id));
+                RemoveUnpatchTarget();
+
+                Expect.AreEqual(1, removeUnpatchTargetCalls);
+                Expect.IsEmpty(manager.ActiveProbes);
+                Expect.IsFalse(probe.IsActive);
+                Expect.AreEqual(ProbeCapReason.ManuallyRemoved, probe.CapReason);
+                Expect.AreEqual(0L, probe.TotalInvocationCount);
+                ExpectLogged($"Removing the stopped probe on {probe.TargetDisplayName} failed: ");
+            }
+        );
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void LeftoverPrefixTarget() { }
+
+    [Test]
+    [ErrorsAllowed(@"^\[Debug Assistance\] Removing the stopped probe on .* failed")]
+    public static void ReAddingAProbeWhosePrefixCouldNotBeRemovedCountsEachCallOnce()
+    {
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(LeftoverPrefixTarget));
+        WithFailingUnpatch(
+            target,
+            new ProbeHitStore(() => 500),
+            maxInvocations: 3,
+            (manager, stopped) =>
+            {
+                LeftoverPrefixTarget();
+                LeftoverPrefixTarget();
+                LeftoverPrefixTarget();
+                Expect.IsFalse(stopped.IsActive);
+
+                failRebuilding = false;
+                var (probe, error) = manager.AddProbe(target);
+                Expect.IsTrue(error is null, error);
+                LeftoverPrefixTarget();
+
+                Expect.AreEqual(1L, probe!.TotalInvocationCount);
+                Expect.AreEqual(3L, stopped.TotalInvocationCount);
+
+                // The reused prefix is removed along with the probe that reused it.
+                Expect.IsTrue(manager.RemoveProbe(probe.Id));
+                Expect.IsEmpty(Harmony.GetPatchInfo(target).Prefixes);
+            }
+        );
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReplacedProbeTarget() { }
+
+    [Test]
+    public static void RemovingAStoppedProbeLeavesANewerProbeOnTheSameTargetRecording()
+    {
+        var manager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            "test.debugassistance.probemanagertests.replacedprobe",
+            maxInvocations: () => 2
+        );
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(ReplacedProbeTarget));
+
+        var (stopped, _) = manager.AddProbe(target);
+        ReplacedProbeTarget();
+        ReplacedProbeTarget();
+        Expect.IsFalse(stopped!.IsActive);
+        var (probe, error) = manager.AddProbe(target);
+        Expect.IsTrue(error is null, error);
+
+        try
+        {
+            Expect.IsTrue(manager.RemoveProbe(stopped.Id));
+            ReplacedProbeTarget();
+
+            Expect.IsTrue(probe!.IsActive);
+            Expect.AreEqual(1L, probe.TotalInvocationCount);
+        }
+        finally
+        {
+            _ = manager.RemoveProbe(probe!.Id);
+        }
+    }
 }
