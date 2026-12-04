@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Probing a method again after its previous probe stopped but couldn't be fully removed no longer counts every call twice.
 - Removing a stopped probe from the list no longer makes a newer probe on the same method stop recording calls.
 - Probing a method that probes themselves use to record calls, such as some of Harmony's own methods, can no longer crash the game. Calls made by a probe while it's recording aren't counted.
+- Adding a probe to a method at the same moment as its previous probe stops, or as another probe is being added to it (for example by you and an AI agent), no longer leaves a probe that's listed as active but never records anything, or that counts every call twice.
 
 ## [0.4.1] - 2026-10-17
 

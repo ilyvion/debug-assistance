@@ -29,6 +29,14 @@ internal sealed class ProbeManager
         nameof(SharedPrefix)
     );
 
+    // Held while checking, patching or unpatching a target, so that a target's shared prefix and its
+    // ActiveByTarget entry change together. Harmony's own lock is taken inside it. SharedPrefix can
+    // run while Harmony's lock is held, so it must never wait for this one.
+    private static readonly Lock PatchLock = new();
+
+    // Deactivated probes whose targets are still to be unpatched by UnpatchStoppedProbes.
+    private static readonly ConcurrentQueue<ProbeDefinition> StoppedProbes = new();
+
     // Set while SharedPrefix handles a call on this thread. Every probe ignores calls made while
     // it's set, because the methods called to record a hit can themselves be probed.
     [ThreadStatic]
@@ -67,11 +75,28 @@ internal sealed class ProbeManager
     }
 
     // Returns the target's active probe if it has one. A prefix left on the target by a stopped
-    // probe that couldn't be unpatched is reused, since a second copy would count every call twice.
+    // probe that isn't unpatched yet, or couldn't be, is reused, since a second copy would count
+    // every call twice.
     // Harmony throws for a target it can't patch at all (e.g. an abstract or generic-definition
     // method) -- caught here and returned as a message rather than left to propagate, the same as
     // HotPatchManager.Apply.
     internal (ProbeDefinition? Probe, string? Error) AddProbe(MethodBase target)
+    {
+        try
+        {
+            lock (PatchLock)
+            {
+                return AddProbeLocked(target);
+            }
+        }
+        finally
+        {
+            // Probes that stopped while the lock was held left their unpatching to its holder.
+            UnpatchStoppedProbes();
+        }
+    }
+
+    private (ProbeDefinition? Probe, string? Error) AddProbeLocked(MethodBase target)
     {
         if (ActiveByTarget.TryGetValue(target, out var existingActive) && existingActive.IsActive)
         {
@@ -141,7 +166,7 @@ internal sealed class ProbeManager
 
         if (wasActive)
         {
-            UnpatchStoppedProbe(probe);
+            RequestUnpatch(probe);
         }
 
         return true;
@@ -178,7 +203,7 @@ internal sealed class ProbeManager
                     && probe.TryDeactivate(ProbeCapReason.InvocationCapReached)
                 )
                 {
-                    UnpatchStoppedProbe(probe);
+                    RequestUnpatch(probe);
                 }
                 return;
             }
@@ -196,7 +221,7 @@ internal sealed class ProbeManager
                     DebugAssistanceMod.Instance.LogError(
                         $"The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
                     );
-                    UnpatchStoppedProbe(probe);
+                    RequestUnpatch(probe);
                 }
             }
         }
@@ -207,12 +232,46 @@ internal sealed class ProbeManager
     }
 #pragma warning restore IDE0051
 
+    // Unpatches the probe's target without waiting for PatchLock: if it's taken, its holder does the
+    // unpatching after releasing it. The probe must already be deactivated, so that a prefix still
+    // in place does nothing.
+    private static void RequestUnpatch(ProbeDefinition probe)
+    {
+        StoppedProbes.Enqueue(probe);
+        UnpatchStoppedProbes();
+    }
+
+    // Must be called after every release of PatchLock. The queue is checked again after the release
+    // here too, since a probe may have been queued by a thread that found the lock taken.
+    private static void UnpatchStoppedProbes()
+    {
+        while (!StoppedProbes.IsEmpty && !PatchLock.IsHeldByCurrentThread && PatchLock.TryEnter())
+        {
+            try
+            {
+                while (StoppedProbes.TryDequeue(out var probe))
+                {
+                    UnpatchStoppedProbe(probe);
+                }
+            }
+            finally
+            {
+                PatchLock.Exit();
+            }
+        }
+    }
+
     // Unpatching makes Harmony rebuild the target with its remaining patches, which throws if one
     // of them no longer applies. The exception must not reach the probed method or the caller
-    // removing the probe. The probe must already be deactivated, so that a prefix left in place
-    // does nothing.
+    // removing the probe.
     private static void UnpatchStoppedProbe(ProbeDefinition probe)
     {
+        // A newer probe on the same target relies on the same prefix.
+        if (ActiveByTarget.TryGetValue(probe.TargetMethod, out var current) && current.IsActive)
+        {
+            return;
+        }
+
         try
         {
             probe.OwningHarmony.Unpatch(probe.TargetMethod, SharedPrefixMethod);

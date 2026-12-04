@@ -526,4 +526,222 @@ internal sealed class ProbeManagerTests
             _ = secondManager.RemoveProbe(second?.Id ?? "");
         }
     }
+
+    private static readonly TimeSpan ThreadTimeout = TimeSpan.FromSeconds(10);
+
+    private static int SharedPrefixCount(MethodBase target) =>
+        Harmony
+            .GetPatchInfo(target)
+            ?.Prefixes.Count(prefix => prefix.PatchMethod.DeclaringType == typeof(ProbeManager))
+        ?? 0;
+
+    // ProbeManager turns the exception into text for the log after deactivating the failed probe
+    // and before unpatching it, so onToString runs between those two steps.
+#pragma warning disable CA1032, CA1064 // Only thrown by the test that constructs it
+    private sealed class CallbackException(Action onToString) : Exception
+#pragma warning restore CA1032, CA1064
+    {
+        public override string ToString()
+        {
+            onToString();
+            return nameof(CallbackException);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddedWhileStoppingTarget() { }
+
+    [Test]
+    [ErrorsAllowed(@"^\[Debug Assistance\] The probe on .* failed and was stopped")]
+    public static void AProbeAddedWhileThePreviousOneIsStoppingKeepsRecording()
+    {
+        var target = AccessTools.Method(
+            typeof(ProbeManagerTests),
+            nameof(AddedWhileStoppingTarget)
+        );
+        var newerManager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            "test.debugassistance.probemanagertests.addedwhilestopping.newer",
+            maxInvocations: () => 1000
+        );
+        ProbeDefinition? newer = null;
+        var stoppingManager = new ProbeManager(
+            new ProbeHitStore(() =>
+                throw new CallbackException(() => newer ??= newerManager.AddProbe(target).Probe)
+            ),
+            "test.debugassistance.probemanagertests.addedwhilestopping.stopping",
+            maxInvocations: () => 1000
+        );
+        var (stopping, error) = stoppingManager.AddProbe(target);
+        Expect.IsTrue(error is null, error);
+
+        try
+        {
+            AddedWhileStoppingTarget();
+            Expect.IsFalse(stopping!.IsActive);
+            Expect.IsTrue(newer is not null);
+            Expect.IsFalse(ReferenceEquals(stopping, newer));
+
+            AddedWhileStoppingTarget();
+            Expect.IsTrue(newer!.IsActive);
+            Expect.AreEqual(1L, newer.TotalInvocationCount);
+            Expect.AreEqual(1, SharedPrefixCount(target));
+        }
+        finally
+        {
+            _ = stoppingManager.RemoveProbe(stopping!.Id);
+            _ = newerManager.RemoveProbe(newer?.Id ?? "");
+        }
+
+        Expect.AreEqual(0, SharedPrefixCount(target));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SimultaneousAddTarget() { }
+
+    [Test]
+    public static void AddingProbesToTheSameTargetSimultaneouslyYieldsOneProbeCountingEachCallOnce()
+    {
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(SimultaneousAddTarget));
+        using var firstIsAdding = new ManualResetEventSlim();
+        using var finishAdding = new ManualResetEventSlim();
+        // AddProbe asks for the cap after checking for an active probe and before patching.
+        var manager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            "test.debugassistance.probemanagertests.simultaneousadd",
+            maxInvocations: () =>
+            {
+                firstIsAdding.Set();
+                _ = finishAdding.Wait(ThreadTimeout);
+                return 1000;
+            }
+        );
+        ProbeDefinition? first = null;
+        ProbeDefinition? second = null;
+        var firstThread = new Thread(() => first = manager.AddProbe(target).Probe)
+        {
+            IsBackground = true,
+        };
+        var secondThread = new Thread(() => second = manager.AddProbe(target).Probe)
+        {
+            IsBackground = true,
+        };
+
+        try
+        {
+            firstThread.Start();
+            Expect.IsTrue(firstIsAdding.Wait(ThreadTimeout));
+            secondThread.Start();
+            Expect.IsTrue(
+                SpinWait.SpinUntil(
+                    () => (secondThread.ThreadState & ThreadState.WaitSleepJoin) != 0,
+                    ThreadTimeout
+                )
+            );
+            finishAdding.Set();
+            Expect.IsTrue(firstThread.Join(ThreadTimeout));
+            Expect.IsTrue(secondThread.Join(ThreadTimeout));
+
+            Expect.IsTrue(first is not null);
+            Expect.IsTrue(ReferenceEquals(first, second));
+            Expect.AreEqual(1, manager.ActiveProbes.Count);
+            Expect.AreEqual(1, SharedPrefixCount(target));
+
+            SimultaneousAddTarget();
+            Expect.AreEqual(1L, first!.TotalInvocationCount);
+        }
+        finally
+        {
+            finishAdding.Set();
+            foreach (var probe in manager.ActiveProbes)
+            {
+                _ = manager.RemoveProbe(probe.Id);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SlowAddTarget() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StoppedDuringAddTarget() { }
+
+    // Runs whileAdding in the middle of adding a probe to SlowAddTarget, after a probe on
+    // StoppedDuringAddTarget has reached its cap on another thread.
+    private static void WithProbeStoppedDuringAnAdd(
+        string harmonyId,
+        Action<ProbeManager, MethodBase> whileAdding,
+        Action<MethodBase> afterAdding
+    )
+    {
+        var target = AccessTools.Method(typeof(ProbeManagerTests), nameof(StoppedDuringAddTarget));
+        var manager = new ProbeManager(new ProbeHitStore(() => 500), harmonyId, () => 1);
+        var newerManager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            harmonyId + ".newer",
+            () => 1000
+        );
+        var (stopped, error) = manager.AddProbe(target);
+        Expect.IsTrue(error is null, error);
+
+        var callReturned = false;
+        var slowManager = new ProbeManager(
+            new ProbeHitStore(() => 500),
+            harmonyId + ".slow",
+            () =>
+            {
+                var caller = new Thread(StoppedDuringAddTarget) { IsBackground = true };
+                caller.Start();
+                callReturned = caller.Join(ThreadTimeout);
+                whileAdding(newerManager, target);
+                return 1000;
+            }
+        );
+
+        try
+        {
+            var (_, slowError) = slowManager.AddProbe(
+                AccessTools.Method(typeof(ProbeManagerTests), nameof(SlowAddTarget))
+            );
+            Expect.IsTrue(slowError is null, slowError);
+            Expect.IsTrue(callReturned, "The probed method waited for another probe to be added");
+            Expect.IsFalse(stopped!.IsActive);
+
+            afterAdding(target);
+        }
+        finally
+        {
+            foreach (var owner in new[] { manager, newerManager, slowManager })
+            {
+                foreach (var probe in owner.ActiveProbes)
+                {
+                    _ = owner.RemoveProbe(probe.Id);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public static void AProbeStoppingWhileAnotherIsBeingAddedDoesNotWaitAndIsStillUnpatched() =>
+        WithProbeStoppedDuringAnAdd(
+            "test.debugassistance.probemanagertests.stoppedduringadd",
+            (_, _) => { },
+            target => Expect.AreEqual(0, SharedPrefixCount(target))
+        );
+
+    [Test]
+    public static void APostponedUnpatchLeavesANewerProbeOnTheSameTargetRecording()
+    {
+        ProbeDefinition? newer = null;
+        WithProbeStoppedDuringAnAdd(
+            "test.debugassistance.probemanagertests.postponedunpatch",
+            (newerManager, target) => newer = newerManager.AddProbe(target).Probe,
+            target =>
+            {
+                StoppedDuringAddTarget();
+                Expect.AreEqual(1L, newer!.TotalInvocationCount);
+                Expect.AreEqual(1, SharedPrefixCount(target));
+            }
+        );
+    }
 }
