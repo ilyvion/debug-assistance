@@ -27,7 +27,6 @@ public static class DebugActions
         displayPriority: 9999,
         allowedGameStates = AllowedGameStates.Entry
     )]
-#pragma warning disable IDE0051 // Used by reflection
     private static void LogTestError() =>
         DebugAssistanceMod.Instance.LogError(
             "Test error (safe to ignore) — triggered via debug action"
