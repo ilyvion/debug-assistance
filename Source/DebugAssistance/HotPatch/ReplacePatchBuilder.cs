@@ -8,8 +8,8 @@ namespace DebugAssistance.HotPatch;
 // false so the target's own body never runs.
 //
 // For an instance target, the replacement method's own IL body is copied into an equivalent
-// static method (the implicit `this` becoming a leading `object` parameter) via Harmony's own
-// reverse-patch machinery (Harmony.CreateReversePatcher, backed by MethodCopier) rather than
+// static method (the implicit `this` becoming a leading `object` parameter) via the machinery
+// behind Harmony's reverse patches (MethodCreator, backed by MethodCopier) rather than
 // hand-rolled IL cloning. That's needed because the replacement always comes from a
 // LiveAssemblyLoader-loaded assembly, which is always a distinct Type from the target's declaring
 // type (reloading never reuses a previous generation's identity), so an ordinary managed call
@@ -45,7 +45,6 @@ internal static class ReplacePatchBuilder
     private static readonly Dictionary<MethodBase, MethodInfo> RetainedCores = [];
 
     internal static (MethodInfo? Shim, string? Error) Build(
-        Harmony harmony,
         MethodBase target,
         MethodInfo replacement
     )
@@ -65,12 +64,7 @@ internal static class ReplacePatchBuilder
         }
         else
         {
-            var (built, error) = BuildStaticCore(
-                harmony,
-                replacement,
-                targetParameters,
-                targetReturnType
-            );
+            var (built, error) = BuildStaticCore(replacement, targetParameters, targetReturnType);
             if (built is null)
             {
                 return (null, error);
@@ -148,11 +142,11 @@ internal static class ReplacePatchBuilder
         target is MethodInfo info ? info.ReturnType : typeof(void);
 
     // Copies `replacement`'s own IL body into a static method with a leading `object` parameter
-    // standing in for `this`, via the same reverse-patch mechanism HarmonyReversePatch uses --
-    // built for exactly this "turn an instance method's body into an equivalent static one"
-    // problem, so there's no need to hand-roll IL cloning or metadata token remapping here.
+    // standing in for `this`, by composing the same replacement method a Harmony reverse patch
+    // would. Harmony's ReversePatcher itself can't be used: it also detours the standin, and on
+    // RimWorld 1.7 the Harmony mod calls GetMethodBody() on every method about to be detoured,
+    // which throws InvalidOperationException for a DynamicMethod.
     private static (MethodInfo? Core, string? Error) BuildStaticCore(
-        Harmony harmony,
         MethodInfo replacement,
         ParameterInfo[] targetParameters,
         Type targetReturnType
@@ -172,20 +166,30 @@ internal static class ReplacePatchBuilder
             replacement.Module,
             skipVisibility: true
         );
-        // The standin's own body is never executed -- ReversePatcher discards it and detours it to
-        // a freshly built method carrying `replacement`'s copied IL instead -- but a DynamicMethod
-        // needs some valid body before it can be handed to Harmony at all.
-        standin.GetILGenerator().ThrowException(typeof(NotImplementedException));
+        // The standin only supplies the signature of the composed method; it never runs, so it has
+        // no body.
 
         try
         {
-            var core = harmony
-                .CreateReversePatcher(replacement, new HarmonyMethod(standin))
-                .Patch();
+            var config = new MethodCreatorConfig(
+                original: standin,
+                source: replacement,
+                prefixes: [],
+                postfixes: [],
+                transpilers: [],
+                finalizers: [],
+                innerprefixes: [],
+                innerpostfixes: [],
+                debug: false
+            );
+            var (core, _) = new MethodCreator(config).CreateReplacement();
             return (core, null);
         }
         catch (Exception ex)
         {
+            DebugAssistanceMod.Instance.LogError(
+                $"Adapting a replacement method into a static call failed: {ex}"
+            );
             return (
                 null,
                 $"Failed to adapt the replacement method into a static call: {ex.Message}"

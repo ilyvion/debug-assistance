@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The convenience patches that log something, such as 'Print all arguments' and 'Print return value', no longer make the patched method throw when a value can't be turned into text. The log shows which type failed and with what exception in place of that value.
 - A probe that stops itself, either at its invocation limit or because it failed, no longer makes the probed method throw when the probe can't be removed from it, for example because another mod's patch on the same method no longer works. The log shows why the probe couldn't be removed, and also the original problem if the probe failed.
 - All of the mod's own log messages now start with '[Debug Assistance]', so you can find them with a single search. Messages from the logging convenience patches keep their own tags, such as '[DebugAssistance(PrintArguments)]'.
+- 'Replace' patches on instance (non-static) methods work on RimWorld 1.7. Applying one failed with the error 'Failed to adapt the replacement method into a static call'.
 
 ## [0.4.1] - 2026-10-17
 

@@ -37,7 +37,7 @@ internal sealed class HotPatchManagerTests
             1
         );
 
-        Expect.IsTrue(error is null);
+        Expect.IsTrue(error is null, error);
         Expect.AreEqual(100, PrefixTarget(5));
 
         Expect.IsTrue(manager.Remove(patch!));
@@ -80,8 +80,8 @@ internal sealed class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Expect.IsTrue(errorA is null);
-        Expect.IsTrue(errorB is null);
+        Expect.IsTrue(errorA is null, errorA);
+        Expect.IsTrue(errorB is null, errorB);
 
         PostfixTarget(1);
         Expect.IsTrue(PostfixLog.Contains("A:1"));
@@ -200,7 +200,7 @@ internal sealed class HotPatchManagerTests
             1
         );
 
-        Expect.IsTrue(error is null);
+        Expect.IsTrue(error is null, error);
         Expect.AreEqual(10, ReplaceStaticTarget(5));
 
         Expect.IsTrue(manager.Remove(patch!));
@@ -258,7 +258,7 @@ internal sealed class HotPatchManagerTests
             1
         );
 
-        Expect.IsTrue(error is null);
+        Expect.IsTrue(error is null, error);
         var value = 5;
         ReplaceRefTarget(ref value);
         Expect.AreEqual(10, value);
@@ -310,7 +310,7 @@ internal sealed class HotPatchManagerTests
             1
         );
 
-        Expect.IsTrue(error is null);
+        Expect.IsTrue(error is null, error);
         var instance = new ReplaceOriginalInstanceType();
         Expect.AreEqual(40, instance.Compute(4));
 
@@ -343,7 +343,7 @@ internal sealed class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Expect.IsTrue(error is null);
+        Expect.IsTrue(error is null, error);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -455,9 +455,9 @@ internal sealed class HotPatchManagerTests
             "fixture.dll",
             1
         );
-        Expect.IsTrue(errorA is null);
-        Expect.IsTrue(errorB is null);
-        Expect.IsTrue(errorC is null);
+        Expect.IsTrue(errorA is null, errorA);
+        Expect.IsTrue(errorB is null, errorB);
+        Expect.IsTrue(errorC is null, errorC);
 
         var removed = manager.RemoveMany([patchA!.Id, patchC!.Id, Guid.NewGuid()]);
 

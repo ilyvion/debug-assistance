@@ -67,7 +67,7 @@ internal sealed class HotPatchManager
         MethodInfo appliedMethod;
         if (patchType == OnTheFlyPatchType.Replace)
         {
-            var (shim, buildError) = ReplacePatchBuilder.Build(_harmony, target, patchMethod);
+            var (shim, buildError) = ReplacePatchBuilder.Build(target, patchMethod);
             if (shim is null)
             {
                 return (null, buildError);
