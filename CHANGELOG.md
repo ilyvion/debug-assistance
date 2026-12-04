@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removing a probe always stops it. If another mod's patch on the same method no longer worked, the removal failed with an error and the probe kept recording calls even though it was no longer listed.
 - Probing a method again after its previous probe stopped but couldn't be fully removed no longer counts every call twice.
 - Removing a stopped probe from the list no longer makes a newer probe on the same method stop recording calls.
+- Probing a method that probes themselves use to record calls, such as some of Harmony's own methods, can no longer crash the game. Calls made by a probe while it's recording aren't counted.
 
 ## [0.4.1] - 2026-10-17
 

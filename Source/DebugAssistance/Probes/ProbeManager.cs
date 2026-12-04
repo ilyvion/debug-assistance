@@ -29,6 +29,11 @@ internal sealed class ProbeManager
         nameof(SharedPrefix)
     );
 
+    // Set while SharedPrefix handles a call on this thread. Every probe ignores calls made while
+    // it's set, because the methods called to record a hit can themselves be probed.
+    [ThreadStatic]
+    private static bool isHandlingCall;
+
     private readonly Lock _lock = new();
     private readonly Harmony _harmony;
     private readonly ProbeHitStore _hitStore;
@@ -147,44 +152,57 @@ internal sealed class ProbeManager
 #pragma warning disable IDE0051 // Used by Harmony via reflection
     private static void SharedPrefix(MethodBase __originalMethod)
     {
-        if (!ActiveByTarget.TryGetValue(__originalMethod, out var probe) || !probe.IsActive)
+        if (isHandlingCall)
         {
             return;
         }
 
-        var newTotal = probe.IncrementInvocationCount();
-        if (newTotal >= probe.MaxInvocations)
-        {
-            // Only the call that lands exactly on the cap actually unpatches — Harmony supports
-            // unpatching a method while a call to it is already in flight (future calls hit the
-            // original; this call finishes running whatever body it's already inside of), so a
-            // handful of calls racing past the cap concurrently just fall through to this same
-            // early return rather than each trying to unpatch again.
-            if (
-                newTotal == probe.MaxInvocations
-                && probe.TryDeactivate(ProbeCapReason.InvocationCapReached)
-            )
-            {
-                UnpatchStoppedProbe(probe);
-            }
-            return;
-        }
-
-        // A failure here would otherwise propagate into the probed method itself, so the probe
-        // turns itself off instead.
+        isHandlingCall = true;
         try
         {
-            RecordInvocation(probe);
-        }
-        catch (Exception ex)
-        {
-            if (probe.TryDeactivate(ProbeCapReason.Failed))
+            if (!ActiveByTarget.TryGetValue(__originalMethod, out var probe) || !probe.IsActive)
             {
-                DebugAssistanceMod.Instance.LogError(
-                    $"The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
-                );
-                UnpatchStoppedProbe(probe);
+                return;
             }
+
+            var newTotal = probe.IncrementInvocationCount();
+            if (newTotal >= probe.MaxInvocations)
+            {
+                // Only the call that lands exactly on the cap actually unpatches — Harmony supports
+                // unpatching a method while a call to it is already in flight (future calls hit the
+                // original; this call finishes running whatever body it's already inside of), so a
+                // handful of calls racing past the cap concurrently just fall through to this same
+                // early return rather than each trying to unpatch again.
+                if (
+                    newTotal == probe.MaxInvocations
+                    && probe.TryDeactivate(ProbeCapReason.InvocationCapReached)
+                )
+                {
+                    UnpatchStoppedProbe(probe);
+                }
+                return;
+            }
+
+            // A failure here would otherwise propagate into the probed method itself, so the probe
+            // turns itself off instead.
+            try
+            {
+                RecordInvocation(probe);
+            }
+            catch (Exception ex)
+            {
+                if (probe.TryDeactivate(ProbeCapReason.Failed))
+                {
+                    DebugAssistanceMod.Instance.LogError(
+                        $"The probe on {probe.TargetDisplayName} failed and was stopped: {ex}"
+                    );
+                    UnpatchStoppedProbe(probe);
+                }
+            }
+        }
+        finally
+        {
+            isHandlingCall = false;
         }
     }
 #pragma warning restore IDE0051

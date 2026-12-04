@@ -431,4 +431,99 @@ internal sealed class ProbeManagerTests
             _ = manager.RemoveProbe(probe!.Id);
         }
     }
+
+    // Unbounded recursion would overflow the stack and kill the game, so the re-entry tests keep
+    // the invocation cap low enough to end it.
+    private const long ReentryMaxInvocations = 10;
+
+    // A hit store that runs callback whenever a probe records a new hit in it.
+    private static ProbeHitStore HitStoreCalling(Action callback) =>
+        new(() =>
+        {
+            callback();
+            return 500;
+        });
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReentrantTarget() { }
+
+    [Test]
+    public static void CallsToTheProbedMethodMadeWhileRecordingAreNeitherCountedNorRecorded()
+    {
+        var hitStore = HitStoreCalling(ReentrantTarget);
+        var manager = new ProbeManager(
+            hitStore,
+            "test.debugassistance.probemanagertests.reentrant",
+            maxInvocations: () => ReentryMaxInvocations
+        );
+        var (probe, error) = manager.AddProbe(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(ReentrantTarget))
+        );
+        Expect.IsTrue(error is null, error);
+
+        try
+        {
+            ReentrantTarget();
+            Expect.AreEqual(1L, probe!.TotalInvocationCount);
+
+            // The probe must record again once the first call is done.
+            ReentrantTarget();
+            Expect.AreEqual(2L, probe.TotalInvocationCount);
+
+            Expect.IsTrue(probe.IsActive);
+            var hits = hitStore.Snapshot();
+            Expect.AreEqual(1, hits.Count);
+            Expect.AreEqual(2, hits[0].OccurrenceCount);
+        }
+        finally
+        {
+            _ = manager.RemoveProbe(probe!.Id);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void FirstMutualTarget() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SecondMutualTarget() { }
+
+    [Test]
+    public static void ProbesWhoseRecordingCallsEachOthersTargetsDoNotTriggerEachOther()
+    {
+        var firstManager = new ProbeManager(
+            HitStoreCalling(SecondMutualTarget),
+            "test.debugassistance.probemanagertests.firstmutual",
+            maxInvocations: () => ReentryMaxInvocations
+        );
+        var secondManager = new ProbeManager(
+            HitStoreCalling(FirstMutualTarget),
+            "test.debugassistance.probemanagertests.secondmutual",
+            maxInvocations: () => ReentryMaxInvocations
+        );
+        var (first, firstError) = firstManager.AddProbe(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(FirstMutualTarget))
+        );
+        var (second, secondError) = secondManager.AddProbe(
+            AccessTools.Method(typeof(ProbeManagerTests), nameof(SecondMutualTarget))
+        );
+
+        try
+        {
+            Expect.IsTrue(firstError is null, firstError);
+            Expect.IsTrue(secondError is null, secondError);
+
+            FirstMutualTarget();
+            Expect.AreEqual(1L, first!.TotalInvocationCount);
+            Expect.AreEqual(0L, second!.TotalInvocationCount);
+
+            SecondMutualTarget();
+            Expect.AreEqual(1L, first.TotalInvocationCount);
+            Expect.AreEqual(1L, second.TotalInvocationCount);
+        }
+        finally
+        {
+            _ = firstManager.RemoveProbe(first?.Id ?? "");
+            _ = secondManager.RemoveProbe(second?.Id ?? "");
+        }
+    }
 }
