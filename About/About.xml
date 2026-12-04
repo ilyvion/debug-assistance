@@ -3,11 +3,13 @@
     <packageId>ilyvion.DebugAssistance</packageId>
     <name>Debug Assistance</name>
     <author>ilyvion</author>
-    <description>Adds a web-based Error Inspector and Hot Patch view for finding, understanding, and fixing mod errors without restarting the game.
+    <description>Adds a web-based Error Inspector, Hot Patch view, and method call probes for finding, understanding, and fixing mod errors without restarting the game.
 
 Open the Error Inspector from a debug hotbar button or a browser to see a filterable, sortable list of captured errors with per-frame mod attribution, decompile any frame or Harmony patch on the spot with the crashing line highlighted, and save/load/delete sets of errors to a file.
 
-The Hot Patch view lets you load a Harmony patch assembly you've built yourself, pick its Prefix/Postfix/Transpiler/Finalizer methods and a target method from any loaded mod, and apply or remove it live, without restarting the game. There is no sandboxing.
+The Hot Patch view lets you load a Harmony patch assembly you've built yourself, pick its Prefix/Postfix/Transpiler/Finalizer/Replace methods and a target method from any loaded mod, and apply or remove it live, without restarting the game. It can reload the assembly automatically when you rebuild it, and comes with ready-made convenience patches for common debugging needs. There is no sandboxing.
+
+Probes record who calls a method and from where, without needing an error to happen.
 
 An optional MCP server lets AI agents such as Claude Code do the same from outside the game: inspect captured errors, add probes, and load and apply patches.</description>
     <supportedVersions>
